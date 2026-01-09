@@ -1,0 +1,40 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Product {
+  id        Int      @id @default(autoincrement())
+  name      String
+  price     Float
+  stock     Int
+  category  String   @default("Food")
+  image     String?  // Optional URL or base64
+  createdAt DateTime @default(now())
+
+  transactionItems TransactionItem[]
+}
+
+model Transaction {
+  id            Int      @id @default(autoincrement())
+  totalAmount   Float
+  paymentMethod String   @default("CASH") // CASH, QRIS
+  createdAt     DateTime @default(now())
+  
+  items         TransactionItem[]
+}
+
+model TransactionItem {
+  id            Int      @id @default(autoincrement())
+  transactionId Int
+  productId     Int
+  quantity      Int
+  price         Float    // Price at the time of transaction
+
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+  product       Product     @relation(fields: [productId], references: [id])
+}
