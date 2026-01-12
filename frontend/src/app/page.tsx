@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { ShoppingCart, LayoutGrid, Settings, Minus, Plus } from 'lucide-react';
 import Link from 'next/link';
+import { getToken } from '@/utils/auth';
 
 export default function POSPage() {
   const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
@@ -33,9 +34,8 @@ export default function POSPage() {
       return prev.map(item => {
         if (item.product.id === id) {
           const newQty = item.qty + delta;
-          if (newQty <= 0) return item; // Handled by filter below if needed, but here we just stick to 1 or remove manually if implemented
-          // Actually let's allow removing if 0?
-          if (newQty === 0) return { ...item, qty: 0 }; // We will filter it out below
+          if (newQty <= 0) return item;
+          if (newQty === 0) return { ...item, qty: 0 };
           if (newQty > item.product.stock) return item;
           return { ...item, qty: newQty };
         }
@@ -47,12 +47,16 @@ export default function POSPage() {
   const total = cart.reduce((sum, item) => sum + (item.product.price * item.qty), 0);
 
   const handleCheckout = async () => {
+    const token = getToken();
     if (cart.length === 0) return;
     setLoading(true);
     try {
       const res = await fetch(`${API_URL}/transactions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
         body: JSON.stringify({
           paymentMethod: 'CASH',
           items: cart.map(item => ({
@@ -81,15 +85,7 @@ export default function POSPage() {
 
   return (
     <div className="flex h-screen bg-gray-100 overflow-hidden font-sans">
-      {/* Sidebar/Menu */}
-      <div className="w-20 bg-white border-r flex flex-col items-center py-6 gap-6 z-10">
-        <div className="p-3 bg-blue-50 text-blue-600 rounded-xl cursor-pointer">
-          <LayoutGrid size={24} />
-        </div>
-        <Link href="/products" className="p-3 text-gray-400 hover:text-gray-800 hover:bg-gray-50 rounded-xl transition-colors" title="Inventory">
-          <Settings size={24} />
-        </Link>
-      </div>
+      {/* Sidebar/Menu Removed as per previous request, relying on Layout/Sidebar component from layout.tsx */}
 
       {/* Main Content - Product Grid */}
       <div className="flex-1 p-8 overflow-y-auto">
@@ -110,9 +106,16 @@ export default function POSPage() {
               onClick={() => product.stock > 0 && addToCart(product)}
               className={`bg-white p-4 rounded-xl shadow-sm border border-transparent hover:border-blue-500 cursor-pointer transition-all group ${product.stock === 0 ? 'opacity-50 grayscale pointer-events-none' : ''}`}
             >
-              <div className="aspect-square bg-gray-100 rounded-lg mb-4 flex items-center justify-center text-4xl">
-                {/* Placeholder for image */}
-                ☕
+              <div className="aspect-square bg-gray-100 rounded-lg mb-4 flex items-center justify-center text-4xl overflow-hidden relative">
+                {product.images && product.images.length > 0 ? (
+                  <img
+                    src={`${API_URL}${product.images[0].url}`}
+                    alt={product.name}
+                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                  />
+                ) : (
+                  <span>☕</span>
+                )}
               </div>
               <h3 className="font-semibold text-gray-800 mb-1">{product.name}</h3>
               <div className="flex justify-between items-center">
@@ -148,7 +151,13 @@ export default function POSPage() {
           ) : (
             cart.map(item => (
               <div key={item.product.id} className="flex gap-4 items-center">
-                <div className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center text-xl">☕</div>
+                <div className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center text-xl overflow-hidden">
+                  {item.product.images && item.product.images.length > 0 ? (
+                    <img src={`${API_URL}${item.product.images[0].url}`} className="w-full h-full object-cover" />
+                  ) : (
+                    <span>☕</span>
+                  )}
+                </div>
                 <div className="flex-1">
                   <h4 className="font-medium text-gray-800">{item.product.name}</h4>
                   <p className="text-sm text-gray-500">Rp {item.product.price.toLocaleString()}</p>

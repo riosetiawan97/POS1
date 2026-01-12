@@ -17,6 +17,14 @@ model Product {
   createdAt DateTime @default(now())
 
   transactionItems TransactionItem[]
+  images           ProductImage[]
+}
+
+model ProductImage {
+  id        Int     @id @default(autoincrement())
+  url       String
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model Transaction {
@@ -37,4 +45,11 @@ model TransactionItem {
 
   transaction   Transaction @relation(fields: [transactionId], references: [id])
   product       Product     @relation(fields: [productId], references: [id])
+}
+
+model User {
+  id       Int    @id @default(autoincrement())
+  username String @unique
+  password String
+  role     String @default("CASHIER") // ADMIN, CASHIER
 }
