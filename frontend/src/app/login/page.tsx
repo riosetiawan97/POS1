@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { login } from '@/utils/auth';
+import Link from 'next/link';
 
 export default function LoginPage() {
     const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
@@ -31,9 +32,6 @@ export default function LoginPage() {
 
             const data = await res.json();
             login(data.access_token, data.user);
-
-            // Redirect based on role
-            // But for now just reload/redirect home, layout will handle it.
             window.location.href = '/';
 
         } catch (err: any) {
@@ -44,50 +42,160 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-            <div className="bg-white p-8 rounded-xl shadow-2xl w-full max-w-sm">
-                <div className="text-center mb-8">
-                    <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
-                        Warung POS
-                    </h1>
-                    <p className="text-gray-500">Sign in to your account</p>
+        <div className="bg-[#f8f6f6] min-h-screen font-sans text-slate-900 flex items-center justify-center">
+            {/* Inject Google Fonts */}
+            <style jsx global>{`
+                @import url('https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;900&display=swap');
+                body { font-family: 'Public Sans', sans-serif; }
+            `}</style>
+
+            <div className="flex min-h-screen w-full flex-col lg:flex-row">
+                {/* Left Side: Branding / Illustration */}
+                <div className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12 bg-blue-600 relative overflow-hidden">
+                    <div className="absolute inset-0 opacity-10 pointer-events-none">
+                        <svg height="100%" width="100%" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <pattern height="40" id="grid" patternUnits="userSpaceOnUse" width="40">
+                                    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="white" strokeWidth="1"></path>
+                                </pattern>
+                            </defs>
+                            <rect fill="url(#grid)" height="100%" width="100%"></rect>
+                        </svg>
+                    </div>
+                    {/* Logo */}
+                    <div className="relative z-10 flex items-center gap-3">
+                        <div className="bg-white/20 p-2 rounded-xl backdrop-blur-md">
+                            <svg className="w-8 h-8 text-white" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" strokeLinecap="round" strokeLinejoin="round"></path>
+                            </svg>
+                        </div>
+                        <h1 className="text-white text-2xl font-black tracking-tight">Warung POS</h1>
+                    </div>
+                    {/* Content */}
+                    <div className="relative z-10">
+                        <h2 className="text-white text-5xl font-black leading-tight mb-6">
+                            Streamline your business <br /> with ease.
+                        </h2>
+                        <p className="text-white/80 text-lg max-w-md leading-relaxed">
+                            Join thousands of small businesses managing their sales, inventory, and growth with our modern point of sale solution.
+                        </p>
+                    </div>
+                    {/* Footer Quote/Social */}
+                    <div className="relative z-10 flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center">
+                            <svg className="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                            </svg>
+                        </div>
+                        <div className="text-white">
+                            <p className="text-sm font-bold">Trusted by 5000+ vendors</p>
+                            <p className="text-xs text-white/60">Across Southeast Asia</p>
+                        </div>
+                    </div>
+                    {/* Abstract Graphic Element */}
+                    <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-white/10 rounded-full blur-3xl"></div>
+                    <div className="absolute -top-24 -left-24 w-64 h-64 bg-black/10 rounded-full blur-3xl"></div>
                 </div>
 
-                {error && (
-                    <div className="bg-red-50 text-red-600 p-3 rounded-lg mb-4 text-sm text-center">
-                        {error}
-                    </div>
-                )}
+                {/* Right Side: Login Form */}
+                <div className="flex-1 flex flex-col justify-center items-center px-6 py-12 lg:px-24 bg-[#f8f6f6]">
+                    <div className="w-full max-w-md space-y-8">
+                        {/* Mobile Logo */}
+                        <div className="lg:hidden flex items-center gap-3 justify-center mb-8">
+                            <div className="p-2 rounded-xl bg-blue-600">
+                                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" strokeLinecap="round" strokeLinejoin="round"></path>
+                                </svg>
+                            </div>
+                            <h1 className="text-slate-900 text-xl font-black tracking-tight">Warung POS</h1>
+                        </div>
 
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Username</label>
-                        <input
-                            type="text"
-                            required
-                            className="w-full border p-2 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                            value={username}
-                            onChange={(e) => setUsername(e.target.value)}
-                        />
+                        <div className="text-center lg:text-left">
+                            <h2 className="text-3xl font-black text-slate-900 tracking-tight">Welcome back</h2>
+                            <p className="mt-2 text-slate-600">Please enter your details to sign in.</p>
+                        </div>
+
+                        {error && (
+                            <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
+                                {error}
+                            </div>
+                        )}
+
+                        <form onSubmit={handleSubmit} className="mt-8 space-y-6">
+                            <div className="space-y-5">
+                                <div className="flex flex-col gap-2">
+                                    <label className="text-sm font-semibold text-slate-700 ml-1" htmlFor="username">Username</label>
+                                    <div className="relative flex items-center">
+                                        <div className="absolute left-4 pointer-events-none text-slate-400">
+                                            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                                <path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
+                                            </svg>
+                                        </div>
+                                        <input
+                                            className="block w-full rounded-xl border-slate-200 bg-white py-4 pl-12 pr-4 text-slate-900 focus:border-blue-600 focus:ring-blue-600 focus:ring-1 sm:text-sm transition-all shadow-sm outline-none"
+                                            id="username"
+                                            name="username"
+                                            placeholder="Enter your username"
+                                            required
+                                            type="text"
+                                            value={username}
+                                            onChange={(e) => setUsername(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-col gap-2">
+                                    <div className="flex justify-between items-center ml-1">
+                                        <label className="text-sm font-semibold text-slate-700" htmlFor="password">Password</label>
+                                    </div>
+                                    <div className="relative flex items-center">
+                                        <div className="absolute left-4 pointer-events-none text-slate-400">
+                                            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                                <path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
+                                            </svg>
+                                        </div>
+                                        <input
+                                            className="block w-full rounded-xl border-slate-200 bg-white py-4 pl-12 pr-12 text-slate-900 focus:border-blue-600 focus:ring-blue-600 focus:ring-1 sm:text-sm transition-all shadow-sm outline-none"
+                                            id="password"
+                                            name="password"
+                                            placeholder="••••••••"
+                                            required
+                                            type="password"
+                                            value={password}
+                                            onChange={(e) => setPassword(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center">
+                                <input className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600" id="remember-me" name="remember-me" type="checkbox" />
+                                <label className="ml-2 block text-sm text-slate-600" htmlFor="remember-me">Remember me for 30 days</label>
+                            </div>
+
+                            <div>
+                                <button
+                                    className="group relative flex w-full justify-center rounded-xl bg-blue-600 px-4 py-4 text-sm font-bold text-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 transition-all shadow-lg shadow-blue-500/25 disabled:opacity-50"
+                                    type="submit"
+                                    disabled={loading}
+                                >
+                                    {loading ? 'Signing in...' : 'Sign in'}
+                                </button>
+                            </div>
+                        </form>
+
+                        <p className="mt-10 text-center text-sm text-slate-600">
+                            Don't have an account?
+                            <Link className="font-bold text-blue-600 hover:underline ml-1" href="/register">Register for free</Link>
+                        </p>
                     </div>
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-                        <input
-                            type="password"
-                            required
-                            className="w-full border p-2 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                        />
+
+                    {/* Bottom Footer */}
+                    <div className="mt-16 flex gap-6 text-xs text-slate-400 uppercase tracking-widest font-bold">
+                        <a className="hover:text-blue-600 transition-colors" href="#">Terms of Service</a>
+                        <a className="hover:text-blue-600 transition-colors" href="#">Privacy Policy</a>
                     </div>
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 font-semibold"
-                    >
-                        {loading ? 'Logging in...' : 'Login'}
-                    </button>
-                </form>
+                </div>
             </div>
         </div>
     );

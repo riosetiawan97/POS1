@@ -29,4 +29,14 @@ export class AuthService {
             }
         };
     }
+
+    async register(data: any) {
+        // Create user with default role CASHIER and return without password
+        const user = await this.usersService.create({
+            ...data,
+            role: 'CASHIER'
+        });
+        const { password, ...result } = user;
+        return result;
+    }
 }

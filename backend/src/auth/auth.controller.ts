@@ -13,4 +13,9 @@ export class AuthController {
         }
         return this.authService.login(validUser);
     }
+
+    @Post('register')
+    async register(@Body() req: any) {
+        return this.authService.register(req);
+    }
 }

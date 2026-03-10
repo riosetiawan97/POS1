@@ -12,23 +12,26 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
     useEffect(() => {
         const token = getToken();
-        if (!token && pathname !== '/login') {
+        // Allow unauthenticated access to /login and /register
+        const isPublicRoute = pathname === '/login' || pathname === '/register';
+
+        if (!token && !isPublicRoute) {
             router.push('/login');
         } else {
             setAuthorized(true);
         }
     }, [pathname, router]);
 
-    if (!authorized && pathname !== '/login') {
+    const isPublicRoute = pathname === '/login' || pathname === '/register';
+
+    if (!authorized && !isPublicRoute) {
         return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
     }
 
-    const isLoginPage = pathname === '/login';
-
     return (
         <div className="flex">
-            {!isLoginPage && <Sidebar />}
-            <main className={`flex-1 min-h-screen bg-gray-100 ${!isLoginPage ? 'ml-64' : ''}`}>
+            {!isPublicRoute && <Sidebar />}
+            <main className={`flex-1 min-h-screen bg-gray-100 ${!isPublicRoute ? 'ml-64' : ''}`}>
                 {children}
             </main>
         </div>
