@@ -25,10 +25,10 @@
 ## Review Focus
 
 1. Request owner dengan `X-Outlet-Id` milik usaha lain → 403 (tes di Task 3).
-2. Dua checkout bersamaan menghabiskan stok terakhir → hanya satu yang sukses (update bersyarat; tes di Task 6).
+2. Dua checkout bersamaan menghabiskan stok terakhir → hanya satu yang sukses (update bersyarat; tes di Task 7).
 3. Kasir yang dinonaktifkan masih memegang token valid → 401 di request berikutnya (tes di Task 3).
 4. Register dengan username/email yang sudah dipakai usaha lain → 409, tanpa Business/Outlet yatim (tes di Task 4).
-5. Checkout item dengan `productId` milik usaha lain → 400 "produk tidak ditemukan" (tes di Task 6).
+5. Checkout item dengan `productId` milik usaha lain → 400 "produk tidak ditemukan" (tes di Task 7).
 
 ## Prasyarat
 
