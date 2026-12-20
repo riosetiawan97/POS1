@@ -94,7 +94,8 @@ TransactionItem (seperti sekarang; price = harga efektif cabang saat transaksi)
 - **Register** (`POST /auth/register`, publik): input nama usaha, nama pemilik, email, username,
   password → buat Business + Outlet "Cabang Utama" + User OWNER dalam satu transaksi DB → balas
   token seperti login. Register publik tidak lagi membuat CASHIER.
-- **JWT payload:** `sub` (userId), `businessId`, `role`, `outletId` (untuk kasir).
+- **JWT payload:** `sub` (userId), `businessId`, `role`. `outletId` kasir tidak disimpan di token,
+  tetapi dibaca dari database di setiap request.
 - **Konteks tenant:** dari JWT, disimpan per-request (mis. `AsyncLocalStorage`/`nestjs-cls`);
   Prisma client extension menambahkan `where: { businessId }` pada read/update/delete dan mengisi
   `businessId` pada create, untuk model yang punya `businessId`. Model anak (OutletProduct,

@@ -11,6 +11,8 @@ beberapa cabang, dengan harga dan stok per cabang.
 
 Butuh Node.js 22 atau lebih baru dan PostgreSQL.
 
+Bila PowerShell menolak menjalankan `npm.ps1`, pakai `npm.cmd` dan `npx.cmd` sebagai ganti `npm` dan `npx`.
+
 ### 1. Backend
 
 ```powershell
