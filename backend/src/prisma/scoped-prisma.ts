@@ -5,18 +5,19 @@ import { TenantContext } from '../tenant/tenant-context';
 /*
  * Prisma client yang dikunci ke usaha (businessId) di TenantContext.
  *
- * Yang dijaga: operasi langsung pada Outlet, User, Product, Transaction.
- * `businessId` selalu dari konteks; kiriman pemanggil ditimpa/diabaikan.
+ * Yang dijaga (baca, ubah, hapus, hitung):
+ * - Outlet, User, Product, Transaction lewat kolom `businessId`, yang selalu
+ *   dari konteks; kiriman pemanggil ditimpa/diabaikan.
+ * - OutletProduct & ProductImage lewat `product.businessId`, TransactionItem
+ *   lewat `transaction.businessId`. Induknya tidak bisa diganti lewat update.
  * Apa pun yang tidak dikenal di sini ditolak, bukan diteruskan.
  *
  * Yang TIDAK dijaga, jadi tanggung jawab pemanggil:
- * - Model anak (OutletProduct, TransactionItem, ProductImage) tidak punya
- *   businessId dan diteruskan apa adanya.
- * - Nested write / relasi (`connect`, `create`, `update` di dalam `data`) dan
- *   foreign key di `data` (mis. `outletId`, `userId`, `productId`).
- * Untuk keduanya: pastikan dulu induknya milik usaha ini lewat query scoped,
- * mis. `scoped.product.findUnique({ where: { id } })`, atau saring lewat relasi
- * (`where: { product: { businessId } }`).
+ * - Create model anak, foreign key di `data` (mis. `outletId`, `userId`,
+ *   `productId`), dan nested write pada relasi. Validasi dulu setiap induk
+ *   lewat query scoped, mis. `scoped.outlet.findUnique({ where: { id } })`.
+ * - Relasi yang dibaca lewat `include`/`select` tidak disaring. Foreign key
+ *   yang lolos tanpa validasi akan membocorkan data usaha lain saat dibaca.
  *
  * Query mentah ($queryRaw, $executeRaw, dst.) diblokir karena tidak bisa
  * disaring. Konteks dibaca saat query di-await, bukan saat dibuat.
@@ -29,36 +30,98 @@ const SCOPED_MODELS: ReadonlySet<string> = new Set<Prisma.ModelName>([
   'Transaction',
 ]);
 
-const CHILD_MODELS: ReadonlySet<string> = new Set<Prisma.ModelName>([
-  'OutletProduct',
-  'TransactionItem',
-  'ProductImage',
+type ChildModel = {
+  /** Relasi ke induk yang punya businessId. */
+  parent: string;
+  /** Kolom & relasi induk yang tidak boleh diubah lewat update. */
+  locked: readonly string[];
+};
+
+const CHILD_MODELS: ReadonlyMap<string, ChildModel> = new Map<
+  Prisma.ModelName,
+  ChildModel
+>([
+  [
+    'OutletProduct',
+    {
+      parent: 'product',
+      locked: ['outletId', 'outlet', 'productId', 'product'],
+    },
+  ],
+  ['ProductImage', { parent: 'product', locked: ['productId', 'product'] }],
+  [
+    'TransactionItem',
+    {
+      parent: 'transaction',
+      locked: ['transactionId', 'transaction', 'productId', 'product'],
+    },
+  ],
 ]);
 
 type Row = Record<string, unknown>;
 type QueryArgs = { where?: Row; data?: Row | Row[] };
 
-/** Buang businessId dari data pemanggil; tolak jalur lewat relasi `business`. */
-function withoutBusiness(data: Row): Row {
-  const rest = { ...data };
-  delete rest.businessId;
-  if (rest.business !== undefined) {
-    throw new Error(
-      'prisma.scoped: relasi `business` tidak boleh ditulis; businessId diisi dari konteks',
-    );
+/** Cara satu model dikunci ke usaha di konteks. */
+type Scope = {
+  where: (where: Row | undefined) => Row;
+  create: (row: Row) => Row;
+  update: (data: Row) => Row;
+};
+
+function businessScope(businessId: number): Scope {
+  const withoutBusiness = (data: Row): Row => {
+    const rest = { ...data };
+    delete rest.businessId;
+    if (rest.business !== undefined) {
+      throw new Error(
+        'prisma.scoped: relasi `business` tidak boleh ditulis; businessId diisi dari konteks',
+      );
+    }
+    return rest;
+  };
+  return {
+    where: (where) => ({ ...where, businessId }),
+    create: (row) => ({ ...withoutBusiness(row), businessId }),
+    update: withoutBusiness,
+  };
+}
+
+function childScope({ parent, locked }: ChildModel, businessId: number): Scope {
+  return {
+    // Di dalam AND, supaya filter pemanggil di relasi yang sama tetap berlaku.
+    where: (where) => ({
+      ...where,
+      AND: [...[where?.AND ?? []].flat(), { [parent]: { businessId } }],
+    }),
+    create: (row) => row,
+    update: (data) => {
+      const key = locked.find((name) => data[name] !== undefined);
+      if (key) {
+        throw new Error(`prisma.scoped: \`${key}\` tidak boleh diubah`);
+      }
+      return data;
+    },
+  };
+}
+
+function scopeFor(model: string, businessId: number): Scope {
+  if (SCOPED_MODELS.has(model)) {
+    return businessScope(businessId);
   }
-  return rest;
+  const child = CHILD_MODELS.get(model);
+  if (child) {
+    return childScope(child, businessId);
+  }
+  throw new Error(
+    `prisma.scoped: model ${model} tidak tersedia di client ter-scope`,
+  );
 }
 
 function scopeArgs(
-  model: string,
+  scope: Scope,
   operation: string,
   args: QueryArgs,
-  businessId: number,
 ): QueryArgs {
-  const where = { ...args.where, businessId };
-  const fill = (row: Row) => ({ ...withoutBusiness(row), businessId });
-
   switch (operation) {
     case 'findUnique':
     case 'findUniqueOrThrow':
@@ -70,24 +133,26 @@ function scopeArgs(
     case 'groupBy':
     case 'delete':
     case 'deleteMany':
-      return { ...args, where };
+      return { ...args, where: scope.where(args.where) };
     case 'update':
     case 'updateMany':
-      return { ...args, where, data: withoutBusiness(args.data as Row) };
+      return {
+        ...args,
+        where: scope.where(args.where),
+        data: scope.update(args.data as Row),
+      };
     case 'create':
     case 'createMany':
     case 'createManyAndReturn':
       return {
         ...args,
         data: Array.isArray(args.data)
-          ? args.data.map(fill)
-          : fill(args.data as Row),
+          ? args.data.map(scope.create)
+          : scope.create(args.data as Row),
       };
     default:
       // Termasuk `upsert`: pakai findFirst lalu create/update.
-      throw new Error(
-        `prisma.scoped: operasi ${model}.${operation} tidak didukung`,
-      );
+      throw new Error(`prisma.scoped: operasi ${operation} tidak didukung`);
   }
 }
 
@@ -107,17 +172,10 @@ export function createScopedPrisma(
         if (!Number.isInteger(businessId)) {
           throw new UnauthorizedException();
         }
-        if (SCOPED_MODELS.has(model)) {
-          return query(
-            scopeArgs(model, operation, (args ?? {}) as QueryArgs, businessId),
-          ) as Promise<unknown>;
-        }
-        if (CHILD_MODELS.has(model)) {
-          return query(args) as Promise<unknown>;
-        }
-        throw new Error(
-          `prisma.scoped: model ${model} tidak tersedia di client ter-scope`,
-        );
+        const scope = scopeFor(model, businessId);
+        return query(
+          scopeArgs(scope, operation, (args ?? {}) as QueryArgs),
+        ) as Promise<unknown>;
       },
     },
   });
@@ -176,8 +234,11 @@ type ScopedModels = {
 };
 
 /** Tipe `tx` di dalam `scoped.$transaction(async (tx) => ...)`. */
-export type ScopedTransaction = ScopedModels &
-  Pick<PrismaClient, 'outletProduct' | 'transactionItem' | 'productImage'>;
+export type ScopedTransaction = ScopedModels & {
+  outletProduct: Omit<PrismaClient['outletProduct'], 'upsert'>;
+  transactionItem: Omit<PrismaClient['transactionItem'], 'upsert'>;
+  productImage: Omit<PrismaClient['productImage'], 'upsert'>;
+};
 
 type TransactionOptions = {
   maxWait?: number;

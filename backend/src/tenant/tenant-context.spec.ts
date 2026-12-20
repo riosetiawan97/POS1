@@ -38,12 +38,15 @@ describe('TenantContext', () => {
     });
   });
 
-  it('requireOutlet melempar BadRequest bila cabang belum dipilih', () => {
-    cls.run(() => {
-      tenant.set({ ...state, role: 'OWNER', outletId: null });
-      expect(() => tenant.requireOutlet()).toThrow(
-        new BadRequestException('Pilih cabang terlebih dahulu'),
-      );
-    });
-  });
+  it.each([null, undefined, NaN, 1.5, '3'])(
+    'requireOutlet melempar BadRequest bila outletId = %p',
+    (outletId) => {
+      cls.run(() => {
+        tenant.set({ ...state, role: 'OWNER', outletId: outletId as number });
+        expect(() => tenant.requireOutlet()).toThrow(
+          new BadRequestException('Pilih cabang terlebih dahulu'),
+        );
+      });
+    },
+  );
 });

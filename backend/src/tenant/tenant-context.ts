@@ -34,7 +34,7 @@ export class TenantContext {
 
   requireOutlet(): number {
     const { outletId } = this.get();
-    if (outletId === null) {
+    if (outletId === null || !Number.isInteger(outletId)) {
       throw new BadRequestException('Pilih cabang terlebih dahulu');
     }
     return outletId;

@@ -40,7 +40,30 @@ describe('PrismaService.scoped', () => {
         totalAmount: 1000,
       },
     });
-    return { businessId, outlet, user, product, transaction };
+    const outletProduct = await prisma.outletProduct.create({
+      data: { outletId: outlet.id, productId: product.id, stock: 5 },
+    });
+    const image = await prisma.productImage.create({
+      data: { productId: product.id, url: name },
+    });
+    const item = await prisma.transactionItem.create({
+      data: {
+        transactionId: transaction.id,
+        productId: product.id,
+        quantity: 1,
+        price: 1000,
+      },
+    });
+    return {
+      businessId,
+      outlet,
+      user,
+      product,
+      transaction,
+      outletProduct,
+      image,
+      item,
+    };
   }
 
   function as<T>(f: Fixture, fn: () => Promise<T>): Promise<T> {
@@ -89,6 +112,7 @@ describe('PrismaService.scoped', () => {
     const where = { businessId: { in: [a.businessId, b.businessId] } };
     await prisma.transactionItem.deleteMany({ where: { transaction: where } });
     await prisma.transaction.deleteMany({ where });
+    await prisma.outletProduct.deleteMany({ where: { product: where } });
     await prisma.product.deleteMany({ where });
     await prisma.user.deleteMany({ where });
     await prisma.outlet.deleteMany({ where });
@@ -263,6 +287,7 @@ describe('PrismaService.scoped', () => {
           count: 1,
         });
         expect((await rawProduct(a.product.id))?.name).toBe('baru');
+        await prisma.scoped.transactionItem.deleteMany();
         await prisma.scoped.product.deleteMany();
       });
       expect(await rawProduct(a.product.id)).toBeNull();
@@ -299,10 +324,191 @@ describe('PrismaService.scoped', () => {
         const { product } = prisma.scoped;
         const row = await product.update({ where, data: { name: 'baru' } });
         expect(row.name).toBe('baru');
+        await prisma.scoped.transactionItem.deleteMany();
         await prisma.scoped.transaction.deleteMany();
         await product.delete({ where });
       });
       expect(await rawProduct(a.product.id)).toBeNull();
+    });
+  });
+
+  describe('model anak', () => {
+    // Delegate ketiga model berbeda tipe; tes ini memakai bentuk yang sama.
+    type AnyDelegate = Record<string, (args?: unknown) => Promise<any>>;
+    const cases = [
+      ['outletProduct', 'outletProduct', { stock: 99 }],
+      ['productImage', 'image', { url: 'diretas' }],
+      ['transactionItem', 'item', { quantity: 99 }],
+    ] as const;
+
+    describe.each(cases)('%s', (model, key, data) => {
+      const scoped = () => prisma.scoped[model] as unknown as AnyDelegate;
+      const raw = () => prisma[model] as unknown as AnyDelegate;
+
+      it('tidak bisa membaca data usaha lain', async () => {
+        const where = { id: b[key].id };
+        await as(a, async () => {
+          const d = scoped();
+          const own = (await d.findMany()) as { id: number }[];
+          expect(own.map((row) => row.id)).toEqual([a[key].id]);
+          expect(await d.findUnique({ where: { id: a[key].id } })).toEqual(
+            a[key],
+          );
+          expect(await d.findMany({ where })).toEqual([]);
+          expect(await d.findFirst({ where })).toBeNull();
+          expect(await d.findUnique({ where })).toBeNull();
+          await expect(d.findUniqueOrThrow({ where })).rejects.toMatchObject(
+            notFound,
+          );
+          await expect(d.findFirstOrThrow({ where })).rejects.toMatchObject(
+            notFound,
+          );
+          expect(await d.count()).toBe(1);
+          expect(await d.count({ where })).toBe(0);
+          expect(await d.aggregate({ _count: true })).toEqual({ _count: 1 });
+          expect(await d.groupBy({ by: ['id'] })).toEqual([{ id: a[key].id }]);
+        });
+      });
+
+      it('tidak bisa mengubah atau menghapus data usaha lain', async () => {
+        const where = { id: b[key].id };
+        await as(a, async () => {
+          const d = scoped();
+          await expect(d.update({ where, data })).rejects.toMatchObject(
+            notFound,
+          );
+          await expect(d.delete({ where })).rejects.toMatchObject(notFound);
+          expect(await d.updateMany({ where, data })).toEqual({ count: 0 });
+          expect(await d.deleteMany({ where })).toEqual({ count: 0 });
+          expect(await d.updateMany({ data })).toEqual({ count: 1 });
+          expect(await d.deleteMany()).toEqual({ count: 1 });
+        });
+        expect(await raw().findUnique({ where })).toEqual(b[key]);
+      });
+
+      it('wajib konteks tenant; upsert ditolak', async () => {
+        await expect(scoped().findMany()).rejects.toThrow(
+          UnauthorizedException,
+        );
+        await expect(scoped().create({ data: {} })).rejects.toThrow(
+          UnauthorizedException,
+        );
+        await expect(
+          as(a, () =>
+            scoped().upsert({
+              where: { id: a[key].id },
+              update: data,
+              create: {},
+            }),
+          ),
+        ).rejects.toThrow('upsert tidak didukung');
+      });
+    });
+
+    it('filter pemanggil di relasi yang sama digabung dengan AND', async () => {
+      await as(a, async () => {
+        const { outletProduct, productImage, transactionItem } = prisma.scoped;
+        const count = (where: Prisma.OutletProductWhereInput) =>
+          outletProduct.count({ where });
+        expect(await count({ product: { name: 'A' } })).toBe(1);
+        expect(await count({ product: { name: 'tidak ada' } })).toBe(0);
+        expect(await count({ product: { name: 'B' } })).toBe(0);
+        const other = { businessId: b.businessId };
+        expect(await count({ product: other })).toBe(0);
+        expect(await count({ AND: { product: other } })).toBe(0);
+        expect(await count({ AND: [{ product: other }] })).toBe(0);
+        expect(
+          await count({ OR: [{ product: other }, { id: b.outletProduct.id }] }),
+        ).toBe(0);
+        expect(await productImage.count({ where: { product: other } })).toBe(0);
+        expect(
+          await transactionItem.count({ where: { transaction: other } }),
+        ).toBe(0);
+        expect(
+          await transactionItem.count({
+            where: { transaction: { userId: a.user.id } },
+          }),
+        ).toBe(1);
+      });
+    });
+
+    it('update tidak bisa mengganti induk', async () => {
+      const { outletProduct, productImage, transactionItem } = prisma.scoped;
+      const connect = { connect: { id: b.product.id } };
+      await as(a, async () => {
+        const op = { id: a.outletProduct.id };
+        for (const data of [
+          { outletId: b.outlet.id },
+          { productId: b.product.id },
+          { productId: { set: b.product.id } },
+          { product: connect },
+          { outlet: { connect: { id: b.outlet.id } } },
+        ]) {
+          await expect(
+            outletProduct.update({ where: op, data }),
+          ).rejects.toThrow('tidak boleh diubah');
+        }
+        await expect(
+          outletProduct.updateMany({ data: { productId: b.product.id } }),
+        ).rejects.toThrow('tidak boleh diubah');
+        await expect(
+          productImage.update({
+            where: { id: a.image.id },
+            data: { productId: b.product.id },
+          }),
+        ).rejects.toThrow('tidak boleh diubah');
+        await expect(
+          transactionItem.update({
+            where: { id: a.item.id },
+            data: { transactionId: b.transaction.id },
+          }),
+        ).rejects.toThrow('tidak boleh diubah');
+      });
+      expect(
+        await prisma.outletProduct.findUnique({
+          where: { id: a.outletProduct.id },
+        }),
+      ).toEqual(a.outletProduct);
+    });
+
+    it('create tetap bisa, termasuk createMany', async () => {
+      await as(a, async () => {
+        const { productImage } = prisma.scoped;
+        const data = { productId: a.product.id, url: 'baru' };
+        await productImage.create({ data });
+        await productImage.createMany({ data: [data] });
+        expect(await productImage.count()).toBe(3);
+      });
+    });
+
+    it('pengurangan stok bersyarat (checkout) atomik', async () => {
+      const take = (f: Fixture, qty: number) =>
+        prisma.scoped.$transaction((tx) =>
+          tx.outletProduct.updateMany({
+            where: {
+              outletId: f.outlet.id,
+              productId: f.product.id,
+              stock: { gte: qty },
+            },
+            data: { stock: { decrement: qty } },
+          }),
+        );
+      expect(await as(a, () => take(a, 6))).toEqual({ count: 0 });
+      expect(await as(a, () => take(b, 1))).toEqual({ count: 0 });
+      // Stok 5, dua checkout bersamaan @3: hanya satu yang boleh sukses.
+      const results = await Promise.all([
+        as(a, () => take(a, 3)),
+        as(a, () => take(a, 3)),
+      ]);
+      expect(results.map((x) => x.count).sort()).toEqual([0, 1]);
+      const stock = async (f: Fixture) =>
+        (
+          await prisma.outletProduct.findUniqueOrThrow({
+            where: { id: f.outletProduct.id },
+          })
+        ).stock;
+      expect(await stock(a)).toBe(2);
+      expect(await stock(b)).toBe(5);
     });
   });
 
@@ -340,7 +546,7 @@ describe('PrismaService.scoped', () => {
             create: { name: 'X', price: 1, businessId: a.businessId },
           }),
         ),
-      ).rejects.toThrow('upsert');
+      ).rejects.toThrow('upsert tidak didukung');
       expect(await rawProduct(b.product.id)).toEqual(b.product);
     });
 
