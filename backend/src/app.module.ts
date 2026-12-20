@@ -7,7 +7,8 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { OutletsModule } from './outlets/outlets.module';
-// ProductsModule & TransactionsModule didaftarkan ulang di Task 6 dan 7.
+import { ProductsModule } from './products/products.module';
+// TransactionsModule didaftarkan ulang di Task 7.
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { OutletsModule } from './outlets/outlets.module';
     AuthModule,
     UsersModule,
     OutletsModule,
+    ProductsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

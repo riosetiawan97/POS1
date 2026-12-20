@@ -1,57 +1,80 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, UseInterceptors, UploadedFiles } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Put,
+  UploadedFiles,
+  UseInterceptors,
+} from '@nestjs/common';
+import { Auth } from '../auth/auth.decorator';
+import {
+  CreateProductDto,
+  UpdateOutletProductDto,
+  UpdateProductDto,
+} from './dto/product.dto';
+import { ProductImagesInterceptor } from './product-images';
 import { ProductsService } from './products.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { RolesGuard } from '../auth/roles.guard';
-import { Roles } from '../auth/roles.decorator';
-import { FilesInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname } from 'path';
 
-// Multer Config
-const multerConfig = {
-    storage: diskStorage({
-        destination: './uploads',
-        filename: (req, file, cb) => {
-            const randomName = Array(32).fill(null).map(() => (Math.round(Math.random() * 16)).toString(16)).join('');
-            cb(null, `${randomName}${extname(file.originalname)}`);
-        }
-    })
-};
+const ProductId = () =>
+  Param(
+    'id',
+    new ParseIntPipe({
+      exceptionFactory: () => new BadRequestException('id produk tidak valid'),
+    }),
+  );
 
 @Controller('products')
 export class ProductsController {
-    constructor(private readonly productsService: ProductsService) { }
+  constructor(private readonly productsService: ProductsService) {}
 
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('OWNER')
-    @Post()
-    @UseInterceptors(FilesInterceptor('files', 10, multerConfig))
-    create(@Body() createProductDto: any, @UploadedFiles() files: Array<Express.Multer.File>) {
-        return this.productsService.create(createProductDto, files);
-    }
+  @Get()
+  @Auth()
+  findAll() {
+    return this.productsService.findAll();
+  }
 
-    @Get()
-    findAll() {
-        return this.productsService.findAll();
-    }
+  @Get(':id')
+  @Auth()
+  findOne(@ProductId() id: number) {
+    return this.productsService.findOne(id);
+  }
 
-    @Get(':id')
-    findOne(@Param('id') id: string) {
-        return this.productsService.findOne(+id);
-    }
+  @Post()
+  @Auth('OWNER')
+  @UseInterceptors(ProductImagesInterceptor)
+  create(
+    @Body() dto: CreateProductDto,
+    @UploadedFiles() files?: Express.Multer.File[],
+  ) {
+    return this.productsService.create(dto, files);
+  }
 
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('OWNER')
-    @Patch(':id')
-    @UseInterceptors(FilesInterceptor('files', 10, multerConfig))
-    update(@Param('id') id: string, @Body() updateProductDto: any, @UploadedFiles() files: Array<Express.Multer.File>) {
-        return this.productsService.update(+id, updateProductDto, files);
-    }
+  @Patch(':id')
+  @Auth('OWNER')
+  @UseInterceptors(ProductImagesInterceptor)
+  update(
+    @ProductId() id: number,
+    @Body() dto: UpdateProductDto,
+    @UploadedFiles() files?: Express.Multer.File[],
+  ) {
+    return this.productsService.update(id, dto, files);
+  }
 
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('OWNER')
-    @Delete(':id')
-    remove(@Param('id') id: string) {
-        return this.productsService.remove(+id);
-    }
+  @Put(':id/outlet')
+  @Auth('OWNER')
+  updateOutlet(@ProductId() id: number, @Body() dto: UpdateOutletProductDto) {
+    return this.productsService.updateOutlet(id, dto);
+  }
+
+  @Delete(':id')
+  @Auth('OWNER')
+  remove(@ProductId() id: number) {
+    return this.productsService.remove(id);
+  }
 }
