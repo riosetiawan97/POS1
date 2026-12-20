@@ -1,12 +1,9 @@
-import {
-  ConflictException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
+import { toUserConflict } from '../users/user-conflict';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { JwtPayload } from './jwt.strategy';
@@ -66,7 +63,7 @@ export class AuthService {
         });
       });
     } catch (e) {
-      throw this.toConflict(e) ?? e;
+      throw toUserConflict(e) ?? e;
     }
     return this.buildLoginResponse(user);
   }
@@ -99,24 +96,5 @@ export class AuthService {
       },
       outlets,
     };
-  }
-
-  private toConflict(e: unknown): ConflictException | null {
-    if (
-      !(e instanceof Prisma.PrismaClientKnownRequestError) ||
-      e.code !== 'P2002'
-    ) {
-      return null;
-    }
-    const target = e.meta?.target;
-    const fields = Array.isArray(target) ? target : [String(target ?? '')];
-    const joined = fields.join(',');
-    if (joined.includes('email')) {
-      return new ConflictException('Email sudah dipakai');
-    }
-    if (joined.includes('username')) {
-      return new ConflictException('Username sudah dipakai');
-    }
-    return new ConflictException('Data sudah dipakai');
   }
 }

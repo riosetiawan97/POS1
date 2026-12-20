@@ -1,29 +1,41 @@
-import { Controller, Post, Body, Get, Patch, Param, Delete } from '@nestjs/common';
-import { UsersService } from './users.service';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { Auth } from '../auth/auth.decorator';
+import { ParseIdPipe } from '../common/id';
+import { CreateUserDto, UpdateUserDto } from './dto/user.dto';
+import { UsersService } from './users.service';
+
+const UserId = () => Param('id', new ParseIdPipe('user'));
 
 @Controller('users')
 @Auth('OWNER')
 export class UsersController {
-    constructor(private readonly usersService: UsersService) { }
+  constructor(private readonly usersService: UsersService) {}
 
-    @Post()
-    create(@Body() createUserDto: any) {
-        return this.usersService.create(createUserDto);
-    }
+  @Get()
+  findAll() {
+    return this.usersService.findAll();
+  }
 
-    @Get()
-    findAll() {
-        return this.usersService.findAll();
-    }
+  @Post()
+  create(@Body() dto: CreateUserDto) {
+    return this.usersService.create(dto);
+  }
 
-    @Patch(':id')
-    update(@Param('id') id: string, @Body() updateUserDto: any) {
-        return this.usersService.update(+id, updateUserDto);
-    }
+  @Patch(':id')
+  update(@UserId() id: number, @Body() dto: UpdateUserDto) {
+    return this.usersService.update(id, dto);
+  }
 
-    @Delete(':id')
-    remove(@Param('id') id: string) {
-        return this.usersService.remove(+id);
-    }
+  @Delete(':id')
+  remove(@UserId() id: number) {
+    return this.usersService.remove(id);
+  }
 }
