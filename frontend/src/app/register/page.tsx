@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Alert from '@/components/Alert';
+import type { AuthResponse } from '@/types/api';
+import { apiFetch, errorMessage } from '@/utils/api';
 import { login } from '@/utils/auth';
 
 export default function RegisterPage() {
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+    const [businessName, setBusinessName] = useState('');
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [username, setUsername] = useState('');
@@ -14,13 +16,12 @@ export default function RegisterPage() {
     const [confirmPassword, setConfirmPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
-    const router = useRouter();
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
         if (password !== confirmPassword) {
-            setError('Passwords do not match');
+            setError('Konfirmasi password tidak sama');
             return;
         }
 
@@ -28,37 +29,14 @@ export default function RegisterPage() {
         setError('');
 
         try {
-            // Register call
-            const res = await fetch(`${API_URL}/auth/register`, {
+            login(await apiFetch<AuthResponse>('/auth/register', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ fullName, email, username, password }),
-            });
-
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.message || 'Registration failed');
-            }
-
-            // Optional: Auto login after successful registration
-            const loginRes = await fetch(`${API_URL}/auth/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, password }),
-            });
-
-            if (!loginRes.ok) {
-                router.push('/login');
-                return;
-            }
-
-            const loginData = await loginRes.json();
-            login(loginData.access_token, loginData.user);
+                json: { businessName, fullName, email, username, password },
+            }));
+            // Tombol tetap terkunci sampai halaman berpindah.
             window.location.href = '/';
-
-        } catch (err: any) {
-            setError(err.message);
-        } finally {
+        } catch (err) {
+            setError(errorMessage(err));
             setLoading(false);
         }
     };
@@ -133,21 +111,38 @@ export default function RegisterPage() {
                         </div>
 
                         <div className="text-center lg:text-left">
-                            <h2 className="text-3xl font-black text-slate-900 tracking-tight">Create your account</h2>
+                            <h2 className="text-3xl font-black text-slate-900 tracking-tight">Buat akun usaha</h2>
                             <p className="mt-2 text-slate-600">Start your 14-day free trial. No credit card required.</p>
                         </div>
 
-                        {error && (
-                            <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
-                                {error}
-                            </div>
-                        )}
+                        {error && <Alert type="error" text={error} />}
 
                         <form onSubmit={handleSubmit} className="mt-8 space-y-6">
                             <div className="space-y-5">
+                                {/* Business Name Field */}
+                                <div className="flex flex-col gap-2">
+                                    <label className="text-sm font-semibold text-slate-700 ml-1" htmlFor="business-name">Nama Usaha</label>
+                                    <div className="relative flex items-center">
+                                        <div className="absolute left-4 pointer-events-none text-slate-400">
+                                            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                                <path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
+                                            </svg>
+                                        </div>
+                                        <input
+                                            className="block w-full rounded-xl border-slate-200 bg-white py-4 pl-12 pr-4 text-slate-900 focus:border-blue-600 focus:ring-blue-600 focus:ring-1 sm:text-sm transition-all shadow-sm outline-none"
+                                            id="business-name"
+                                            name="business_name"
+                                            placeholder="mis. Kopi Senja"
+                                            required
+                                            type="text"
+                                            value={businessName}
+                                            onChange={(e) => setBusinessName(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
                                 {/* Full Name Field */}
                                 <div className="flex flex-col gap-2">
-                                    <label className="text-sm font-semibold text-slate-700 ml-1" htmlFor="full-name">Full Name</label>
+                                    <label className="text-sm font-semibold text-slate-700 ml-1" htmlFor="full-name">Nama Pemilik</label>
                                     <div className="relative flex items-center">
                                         <div className="absolute left-4 pointer-events-none text-slate-400">
                                             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -158,7 +153,7 @@ export default function RegisterPage() {
                                             className="block w-full rounded-xl border-slate-200 bg-white py-4 pl-12 pr-4 text-slate-900 focus:border-blue-600 focus:ring-blue-600 focus:ring-1 sm:text-sm transition-all shadow-sm outline-none"
                                             id="full-name"
                                             name="full_name"
-                                            placeholder="e.g. John Doe"
+                                            placeholder="mis. Budi Santoso"
                                             required
                                             type="text"
                                             value={fullName}
@@ -168,7 +163,7 @@ export default function RegisterPage() {
                                 </div>
                                 {/* Email Field */}
                                 <div className="flex flex-col gap-2">
-                                    <label className="text-sm font-semibold text-slate-700 ml-1" htmlFor="email">Email Address</label>
+                                    <label className="text-sm font-semibold text-slate-700 ml-1" htmlFor="email">Email</label>
                                     <div className="relative flex items-center">
                                         <div className="absolute left-4 pointer-events-none text-slate-400">
                                             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -179,7 +174,7 @@ export default function RegisterPage() {
                                             className="block w-full rounded-xl border-slate-200 bg-white py-4 pl-12 pr-4 text-slate-900 focus:border-blue-600 focus:ring-blue-600 focus:ring-1 sm:text-sm transition-all shadow-sm outline-none"
                                             id="email"
                                             name="email"
-                                            placeholder="john@example.com"
+                                            placeholder="budi@contoh.com"
                                             required
                                             type="email"
                                             value={email}
@@ -198,7 +193,7 @@ export default function RegisterPage() {
                                             className="block w-full rounded-xl border-slate-200 bg-white py-4 pl-12 pr-4 text-slate-900 focus:border-blue-600 focus:ring-blue-600 focus:ring-1 sm:text-sm transition-all shadow-sm outline-none"
                                             id="username"
                                             name="username"
-                                            placeholder="johndoe123"
+                                            placeholder="budisantoso"
                                             required
                                             type="text"
                                             value={username}
@@ -229,7 +224,7 @@ export default function RegisterPage() {
                                         </div>
                                     </div>
                                     <div className="flex flex-col gap-2">
-                                        <label className="text-sm font-semibold text-slate-700 ml-1" htmlFor="confirm-password">Confirm</label>
+                                        <label className="text-sm font-semibold text-slate-700 ml-1" htmlFor="confirm-password">Ulangi Password</label>
                                         <div className="relative flex items-center">
                                             <div className="absolute left-4 pointer-events-none text-slate-400">
                                                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -257,7 +252,7 @@ export default function RegisterPage() {
                                     type="submit"
                                     disabled={loading}
                                 >
-                                    {loading ? 'Processing...' : 'Get Started Now'}
+                                    {loading ? 'Memproses...' : 'Daftar Sekarang'}
                                     {!loading && (
                                         <svg className="ml-2 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                                             <path d="M14 5l7 7m0 0l-7 7m7-7H3" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
@@ -268,8 +263,8 @@ export default function RegisterPage() {
                         </form>
 
                         <p className="mt-10 text-center text-sm text-slate-600">
-                            Already have an account?
-                            <Link className="font-bold text-blue-600 hover:underline ml-1" href="/login">Sign In</Link>
+                            Sudah punya akun?
+                            <Link className="font-bold text-blue-600 hover:underline ml-1" href="/login">Masuk</Link>
                         </p>
                     </div>
 

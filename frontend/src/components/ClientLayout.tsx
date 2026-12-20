@@ -1,38 +1,64 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { getToken } from '../utils/auth';
+import { useEffect } from 'react';
+import { refreshOutlets } from '@/utils/api';
+import { ALL_OUTLETS, clearSession, setActiveOutlet, useSession } from '@/utils/auth';
 import Sidebar from './Sidebar';
+
+const PUBLIC_ROUTES = ['/login', '/register'];
+const OWNER_ROUTES = ['/products', '/users', '/outlets'];
+/** Satu-satunya halaman yang bisa menampilkan semua cabang sekaligus. */
+const ALL_OUTLETS_ROUTE = '/transactions';
+
+const Loading = () => (
+    <div className="min-h-screen flex items-center justify-center text-gray-500">Memuat...</div>
+);
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const router = useRouter();
-    const [authorized, setAuthorized] = useState(false);
+    const session = useSession();
+
+    const isPublic = PUBLIC_ROUTES.includes(pathname);
+    const allowAll = pathname === ALL_OUTLETS_ROUTE;
+    const needsLogin = session === null && !isPublic;
+    const isForbidden = session?.user.role === 'CASHIER' && OWNER_ROUTES.includes(pathname);
+    const needsOneOutlet = session?.activeOutlet === ALL_OUTLETS && !allowAll && !isPublic;
+    const firstOutletId = session?.outlets[0].id;
+    const token = session?.token;
 
     useEffect(() => {
-        const token = getToken();
-        // Allow unauthenticated access to /login and /register
-        const isPublicRoute = pathname === '/login' || pathname === '/register';
-
-        if (!token && !isPublicRoute) {
-            router.push('/login');
-        } else {
-            setAuthorized(true);
+        if (needsLogin) {
+            clearSession(); // sisa sesi versi lama
+            router.replace('/login');
+        } else if (isForbidden) {
+            router.replace('/');
         }
-    }, [pathname, router]);
+    }, [needsLogin, isForbidden, router]);
 
-    const isPublicRoute = pathname === '/login' || pathname === '/register';
+    useEffect(() => {
+        if (needsOneOutlet) setActiveOutlet(String(firstOutletId));
+    }, [needsOneOutlet, firstOutletId]);
 
-    if (!authorized && !isPublicRoute) {
-        return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+    useEffect(() => {
+        if (token && !isPublic) {
+            // Bila gagal, daftar yang tersimpan tetap dipakai.
+            refreshOutlets().catch(() => undefined);
+        }
+    }, [token, isPublic]);
+
+    if (isPublic) {
+        return <main className="min-h-screen bg-gray-100">{children}</main>;
     }
+    if (!session) return <Loading />;
 
     return (
         <div className="flex">
-            {!isPublicRoute && <Sidebar />}
-            <main className={`flex-1 min-h-screen bg-gray-100 ${!isPublicRoute ? 'ml-64' : ''}`}>
-                {children}
+            <Sidebar session={session} pathname={pathname} allowAllOutlets={allowAll} />
+            {/* key: ganti akun (mis. dari tab lain) membuang semua state halaman. */}
+            <main key={session.user.id} className="flex-1 min-w-0 min-h-screen bg-gray-100 ml-64">
+                {isForbidden || needsOneOutlet ? <Loading /> : children}
             </main>
         </div>
     );

@@ -1,17 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { login } from '@/utils/auth';
 import Link from 'next/link';
+import Alert from '@/components/Alert';
+import type { AuthResponse } from '@/types/api';
+import { apiFetch, errorMessage } from '@/utils/api';
+import { login } from '@/utils/auth';
 
 export default function LoginPage() {
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
-    const router = useRouter();
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -19,24 +19,14 @@ export default function LoginPage() {
         setError('');
 
         try {
-            const res = await fetch(`${API_URL}/auth/login`, {
+            login(await apiFetch<AuthResponse>('/auth/login', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, password }),
-            });
-
-            if (!res.ok) {
-                const data = await res.json();
-                throw new Error(data.message || 'Login failed');
-            }
-
-            const data = await res.json();
-            login(data.access_token, data.user);
+                json: { username, password },
+            }));
+            // Tombol tetap terkunci sampai halaman berpindah.
             window.location.href = '/';
-
-        } catch (err: any) {
-            setError(err.message);
-        } finally {
+        } catch (err) {
+            setError(errorMessage(err));
             setLoading(false);
         }
     };
@@ -111,15 +101,11 @@ export default function LoginPage() {
                         </div>
 
                         <div className="text-center lg:text-left">
-                            <h2 className="text-3xl font-black text-slate-900 tracking-tight">Welcome back</h2>
-                            <p className="mt-2 text-slate-600">Please enter your details to sign in.</p>
+                            <h2 className="text-3xl font-black text-slate-900 tracking-tight">Selamat datang kembali</h2>
+                            <p className="mt-2 text-slate-600">Masukkan username dan password Anda.</p>
                         </div>
 
-                        {error && (
-                            <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl text-sm">
-                                {error}
-                            </div>
-                        )}
+                        {error && <Alert type="error" text={error} />}
 
                         <form onSubmit={handleSubmit} className="mt-8 space-y-6">
                             <div className="space-y-5">
@@ -135,7 +121,7 @@ export default function LoginPage() {
                                             className="block w-full rounded-xl border-slate-200 bg-white py-4 pl-12 pr-4 text-slate-900 focus:border-blue-600 focus:ring-blue-600 focus:ring-1 sm:text-sm transition-all shadow-sm outline-none"
                                             id="username"
                                             name="username"
-                                            placeholder="Enter your username"
+                                            placeholder="Masukkan username"
                                             required
                                             type="text"
                                             value={username}
@@ -170,7 +156,7 @@ export default function LoginPage() {
 
                             <div className="flex items-center">
                                 <input className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600" id="remember-me" name="remember-me" type="checkbox" />
-                                <label className="ml-2 block text-sm text-slate-600" htmlFor="remember-me">Remember me for 30 days</label>
+                                <label className="ml-2 block text-sm text-slate-600" htmlFor="remember-me">Ingat saya selama 30 hari</label>
                             </div>
 
                             <div>
@@ -179,14 +165,14 @@ export default function LoginPage() {
                                     type="submit"
                                     disabled={loading}
                                 >
-                                    {loading ? 'Signing in...' : 'Sign in'}
+                                    {loading ? 'Memproses...' : 'Masuk'}
                                 </button>
                             </div>
                         </form>
 
                         <p className="mt-10 text-center text-sm text-slate-600">
-                            Don't have an account?
-                            <Link className="font-bold text-blue-600 hover:underline ml-1" href="/register">Register for free</Link>
+                            Belum punya akun?
+                            <Link className="font-bold text-blue-600 hover:underline ml-1" href="/register">Daftar usaha gratis</Link>
                         </p>
                     </div>
 
