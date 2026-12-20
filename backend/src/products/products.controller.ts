@@ -23,7 +23,7 @@ export class ProductsController {
     constructor(private readonly productsService: ProductsService) { }
 
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('ADMIN')
+    @Roles('OWNER')
     @Post()
     @UseInterceptors(FilesInterceptor('files', 10, multerConfig))
     create(@Body() createProductDto: any, @UploadedFiles() files: Array<Express.Multer.File>) {
@@ -41,7 +41,7 @@ export class ProductsController {
     }
 
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('ADMIN')
+    @Roles('OWNER')
     @Patch(':id')
     @UseInterceptors(FilesInterceptor('files', 10, multerConfig))
     update(@Param('id') id: string, @Body() updateProductDto: any, @UploadedFiles() files: Array<Express.Multer.File>) {
@@ -49,7 +49,7 @@ export class ProductsController {
     }
 
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('ADMIN')
+    @Roles('OWNER')
     @Delete(':id')
     remove(@Param('id') id: string) {
         return this.productsService.remove(+id);
