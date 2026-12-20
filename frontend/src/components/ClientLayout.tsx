@@ -56,8 +56,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return (
         <div className="flex">
             <Sidebar session={session} pathname={pathname} allowAllOutlets={allowAll} />
-            {/* key: ganti akun (mis. dari tab lain) membuang semua state halaman. */}
-            <main key={session.user.id} className="flex-1 min-w-0 min-h-screen bg-gray-100 ml-64">
+            {/* key: login ulang (mis. dari tab lain) membuang semua state dan data halaman. */}
+            <main key={session.token} className="flex-1 min-w-0 min-h-screen bg-gray-100 ml-64">
                 {isForbidden || needsOneOutlet ? <Loading /> : children}
             </main>
         </div>

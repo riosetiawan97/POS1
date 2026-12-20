@@ -6,6 +6,7 @@ import Alert, { type Notice } from '@/components/Alert';
 import OutletForm from '@/components/outlets/OutletForm';
 import RowActions from '@/components/RowActions';
 import TableCard from '@/components/TableCard';
+import { useEditForm } from '@/components/useEditForm';
 import type { Outlet } from '@/types/api';
 import { refreshOutlets } from '@/utils/api';
 import { ALL_OUTLETS } from '@/utils/auth';
@@ -13,23 +14,17 @@ import { useApi } from '@/utils/useApi';
 
 export default function OutletsPage() {
     const { data: outlets, error, loading, reload } = useApi<Outlet[]>('/outlets', ALL_OUTLETS);
-    const [editing, setEditing] = useState<Outlet | null>(null);
-    const [formVersion, setFormVersion] = useState(0);
+    const form = useEditForm<Outlet>();
     const [notice, setNotice] = useState<Notice | null>(null);
-
-    const openForm = (outlet: Outlet | null) => {
-        setEditing(outlet);
-        setFormVersion((v) => v + 1);
-    };
 
     const handleSaved = (outlet: Outlet) => {
         setNotice({
             type: 'success',
-            text: editing
+            text: form.editing
                 ? `${outlet.name} disimpan.`
                 : `${outlet.name} ditambahkan. Stok awal semua produk di cabang ini 0.`,
         });
-        openForm(null);
+        form.finish();
         reload();
         // Pemilih cabang di sidebar. Bila gagal, disegarkan lagi saat halaman dimuat.
         refreshOutlets().catch(() => undefined);
@@ -41,10 +36,10 @@ export default function OutletsPage() {
                 <h1 className="text-3xl font-bold mb-8 text-gray-800">Cabang</h1>
 
                 <OutletForm
-                    key={formVersion}
-                    outlet={editing}
+                    key={form.version}
+                    outlet={form.editing}
                     onSaved={handleSaved}
-                    onCancel={() => openForm(null)}
+                    onCancel={() => form.open(null)}
                 />
 
                 <div className="space-y-4">
@@ -71,7 +66,7 @@ export default function OutletsPage() {
                                         name={outlet.name}
                                         onEdit={() => {
                                             setNotice(null);
-                                            openForm(outlet);
+                                            form.open(outlet);
                                         }}
                                     />
                                 </td>

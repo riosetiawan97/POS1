@@ -5,34 +5,34 @@ import { User as UserIcon } from 'lucide-react';
 import Alert, { type Notice } from '@/components/Alert';
 import RowActions from '@/components/RowActions';
 import TableCard from '@/components/TableCard';
+import { useEditForm } from '@/components/useEditForm';
 import UserForm from '@/components/users/UserForm';
 import type { User } from '@/types/api';
-import { apiFetch, errorMessage } from '@/utils/api';
+import { apiFetch, errorMessage, refreshOutlets } from '@/utils/api';
 import { ALL_OUTLETS, updateSessionUser, useSession } from '@/utils/auth';
 import { useApi } from '@/utils/useApi';
 
 export default function UsersPage() {
     const session = useSession();
     const { data: users, error, loading, reload } = useApi<User[]>('/users', ALL_OUTLETS);
-    const [editing, setEditing] = useState<User | null>(null);
-    const [formVersion, setFormVersion] = useState(0);
+    const form = useEditForm<User>();
     const [notice, setNotice] = useState<Notice | null>(null);
     const [busyId, setBusyId] = useState<number | null>(null);
 
     if (!session) return null;
 
-    const openForm = (user: User | null) => {
-        setEditing(user);
-        setFormVersion((v) => v + 1);
-    };
-
     const handleSaved = ({ id, username, fullName, role, outletId }: User) => {
         setNotice({
             type: 'success',
-            text: `Pengguna ${username} ${editing ? 'disimpan' : 'ditambahkan'}.`,
+            text: `Pengguna ${username} ${form.editing ? 'disimpan' : 'ditambahkan'}.`,
         });
-        openForm(null);
-        if (id === session.user.id) updateSessionUser({ username, fullName, role, outletId });
+        form.finish();
+        if (id === session.user.id) {
+            // Cabang dulu: bila kini kasir, namanya langsung cocok dengan cabangnya.
+            refreshOutlets()
+                .catch(() => undefined)
+                .finally(() => updateSessionUser({ id, username, fullName, role, outletId }));
+        }
         reload();
     };
 
@@ -43,7 +43,6 @@ export default function UsersPage() {
         try {
             await action();
             setNotice({ type: 'success', text: success });
-            if (editing?.id === user.id) openForm(null);
         } catch (e) {
             setNotice({ type: 'error', text: errorMessage(e) });
         }
@@ -62,7 +61,10 @@ export default function UsersPage() {
         if (!confirm(`Hapus pengguna ${user.username}?`)) return;
         run(
             user,
-            () => apiFetch(`/users/${user.id}`, { method: 'DELETE' }),
+            async () => {
+                await apiFetch(`/users/${user.id}`, { method: 'DELETE' });
+                form.discard(user.id);
+            },
             `Pengguna ${user.username} dihapus.`,
         );
     };
@@ -73,11 +75,11 @@ export default function UsersPage() {
                 <h1 className="text-3xl font-bold mb-8 text-gray-800">Pengguna</h1>
 
                 <UserForm
-                    key={formVersion}
-                    user={editing}
+                    key={form.version}
+                    user={form.editing}
                     outlets={session.outlets}
                     onSaved={handleSaved}
-                    onCancel={() => openForm(null)}
+                    onCancel={() => form.open(null)}
                 />
 
                 <div className="space-y-4">
@@ -127,7 +129,7 @@ export default function UsersPage() {
                                         name={user.username}
                                         onEdit={() => {
                                             setNotice(null);
-                                            openForm(user);
+                                            form.open(user);
                                         }}
                                         onDelete={() => handleDelete(user)}
                                     />

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Alert, { type Notice } from '@/components/Alert';
 import TableCard from '@/components/TableCard';
+import { useEditForm } from '@/components/useEditForm';
 import type { Outlet, Product } from '@/types/api';
 import { apiFetch, errorMessage, outletHeader } from '@/utils/api';
 import { useApi } from '@/utils/useApi';
@@ -10,29 +11,23 @@ import ProductRow from './ProductRow';
 export default function Inventory({ outlet }: { outlet: Outlet }) {
     const outletId = String(outlet.id);
     const { data: products, error, loading, reload, update } = useApi<Product[]>('/products', outletId);
-    const [editing, setEditing] = useState<Product | null>(null);
-    const [formVersion, setFormVersion] = useState(0);
+    const form = useEditForm<Product>();
     const [notice, setNotice] = useState<Notice | null>(null);
-
-    const openForm = (product: Product | null) => {
-        setEditing(product);
-        setFormVersion((v) => v + 1); // form baru, termasuk pilihan filenya
-    };
 
     const handleEdit = (product: Product) => {
         setNotice(null);
-        openForm(product);
+        form.open(product);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     const handleSaved = (product: Product) => {
         setNotice({
             type: 'success',
-            text: editing
+            text: form.editing
                 ? `${product.name} disimpan.`
                 : `${product.name} ditambahkan. Isi stok tiap cabang di tabel.`,
         });
-        openForm(null);
+        form.finish();
         reload();
     };
 
@@ -50,7 +45,7 @@ export default function Inventory({ outlet }: { outlet: Outlet }) {
                 headers: outletHeader(outletId),
             });
             setNotice({ type: 'success', text: `${product.name} dihapus.` });
-            if (editing?.id === product.id) openForm(null);
+            form.discard(product.id);
         } catch (e) {
             setNotice({ type: 'error', text: errorMessage(e) });
         }
@@ -66,11 +61,11 @@ export default function Inventory({ outlet }: { outlet: Outlet }) {
                 </p>
 
                 <ProductForm
-                    key={formVersion}
-                    product={editing}
+                    key={form.version}
+                    product={form.editing}
                     outletId={outletId}
                     onSaved={handleSaved}
-                    onCancel={() => openForm(null)}
+                    onCancel={() => form.open(null)}
                 />
 
                 <div className="space-y-4">

@@ -17,7 +17,16 @@ const TOKEN = 'token';
 const USER = 'user';
 const OUTLETS = 'outlets';
 const ACTIVE_OUTLET = 'activeOutlet';
-const KEYS = [TOKEN, USER, OUTLETS, ACTIVE_OUTLET];
+/** Sama untuk semua tab; tiap tab mengikuti perubahannya. */
+const SHARED_KEYS = [TOKEN, USER, OUTLETS];
+
+/*
+ * Cabang aktif milik tiap tab (sessionStorage), supaya mengganti cabang di satu
+ * tab tidak mengosongkan keranjang di tab lain. Salinan di localStorage hanya
+ * nilai awal untuk tab baru. Keduanya berawalan id user: pilihan milik akun
+ * sebelumnya diabaikan, juga di tab yang tidak ikut logout atau diduplikasi.
+ */
+const outletEntry = (user: SessionUser, outletId: string) => `${user.id}:${outletId}`;
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
@@ -55,31 +64,38 @@ const isOutletList = (value: unknown): value is Outlet[] =>
     value.every((outlet) => typeof outlet?.id === 'number' && typeof outlet.name === 'string');
 
 /** null bila belum login, atau data tersimpan berasal dari versi lama. */
-function parseSession([token, userText, outletsText, active]: (string | null)[]): Session | null {
+function parseSession(
+    [token, userText, outletsText]: (string | null)[],
+    tabOutlet: string | null,
+): Session | null {
     const user = parseJson(userText);
     const outlets = parseJson(outletsText);
     if (!token || !isUser(user) || !isOutletList(outlets)) return null;
 
-    const isValid =
-        (active === ALL_OUTLETS && user.role === 'OWNER') ||
-        outlets.some((outlet) => String(outlet.id) === active);
+    const choices = outlets.map((outlet) => String(outlet.id));
+    if (user.role === 'OWNER') choices.push(ALL_OUTLETS);
+    const find = (entry: string | null) => choices.find((id) => outletEntry(user, id) === entry);
     return {
         token,
         user,
         outlets,
-        activeOutlet: active !== null && isValid ? active : String(outlets[0].id),
+        activeOutlet: find(tabOutlet) ?? find(localStorage.getItem(ACTIVE_OUTLET)) ?? choices[0],
     };
 }
 
 let cache: { raw: string; session: Session | null } | null = null;
 
-/** Objeknya sama selama isi localStorage tidak berubah. */
+/** Objeknya sama selama data bersama dan cabang tab ini tidak berubah. */
 export function getSession(): Session | null {
     if (typeof window === 'undefined') return null;
-    const values = KEYS.map((key) => localStorage.getItem(key));
-    const raw = JSON.stringify(values);
-    if (cache?.raw !== raw) {
-        cache = { raw, session: parseSession(values) };
+    const shared = SHARED_KEYS.map((key) => localStorage.getItem(key));
+    const tabOutlet = sessionStorage.getItem(ACTIVE_OUTLET);
+    if (cache?.raw !== JSON.stringify([shared, tabOutlet])) {
+        const session = parseSession(shared, tabOutlet);
+        // Langsung disematkan ke tab ini, supaya tidak lagi mengikuti nilai awal.
+        const pinned = session ? outletEntry(session.user, session.activeOutlet) : tabOutlet;
+        if (pinned !== null && pinned !== tabOutlet) sessionStorage.setItem(ACTIVE_OUTLET, pinned);
+        cache = { raw: JSON.stringify([shared, pinned]), session };
     }
     return cache.session;
 }
@@ -94,14 +110,17 @@ export function login({ access_token, user, outlets }: AuthResponse) {
     }
     localStorage.setItem(USER, JSON.stringify(user));
     localStorage.setItem(OUTLETS, JSON.stringify(outlets));
-    localStorage.setItem(ACTIVE_OUTLET, String(outlets[0].id));
+    const firstOutlet = outletEntry(user, String(outlets[0].id));
+    localStorage.setItem(ACTIVE_OUTLET, firstOutlet);
+    sessionStorage.setItem(ACTIVE_OUTLET, firstOutlet);
     // Terakhir, supaya tab lain tidak melihat token tanpa data usernya.
     localStorage.setItem(TOKEN, access_token);
     notify();
 }
 
 export function clearSession() {
-    KEYS.forEach((key) => localStorage.removeItem(key));
+    [...SHARED_KEYS, ACTIVE_OUTLET].forEach((key) => localStorage.removeItem(key));
+    sessionStorage.removeItem(ACTIVE_OUTLET);
     notify();
 }
 
@@ -115,8 +134,13 @@ export const getToken = () => getSession()?.token ?? null;
 export const getOutlets = () => getSession()?.outlets ?? [];
 export const getActiveOutlet = () => getSession()?.activeOutlet ?? null;
 
+/** Hanya untuk tab ini. */
 export function setActiveOutlet(id: string) {
-    localStorage.setItem(ACTIVE_OUTLET, id);
+    const user = getUser();
+    if (!user) return;
+    const entry = outletEntry(user, id);
+    sessionStorage.setItem(ACTIVE_OUTLET, entry);
+    if (id !== ALL_OUTLETS) localStorage.setItem(ACTIVE_OUTLET, entry);
     notify();
 }
 
@@ -125,10 +149,10 @@ export function setOutlets(outlets: Outlet[]) {
     notify();
 }
 
-/** Setelah user yang sedang login mengubah datanya sendiri. */
-export function updateSessionUser(changes: Partial<SessionUser>) {
+/** Setelah user yang sedang login mengubah datanya sendiri; id lain diabaikan. */
+export function updateSessionUser(changes: Partial<SessionUser> & { id: number }) {
     const user = getUser();
-    if (user) {
+    if (user?.id === changes.id) {
         localStorage.setItem(USER, JSON.stringify({ ...user, ...changes }));
         notify();
     }
