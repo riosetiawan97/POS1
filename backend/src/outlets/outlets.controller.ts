@@ -1,14 +1,6 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  Param,
-  ParseIntPipe,
-  Patch,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { Auth } from '../auth/auth.decorator';
+import { ParseIdPipe } from '../common/id';
 import { CreateOutletDto, UpdateOutletDto } from './dto/outlet.dto';
 import { OutletsService } from './outlets.service';
 
@@ -31,14 +23,7 @@ export class OutletsController {
   @Patch(':id')
   @Auth('OWNER')
   update(
-    @Param(
-      'id',
-      new ParseIntPipe({
-        exceptionFactory: () =>
-          new BadRequestException('id cabang tidak valid'),
-      }),
-    )
-    id: number,
+    @Param('id', new ParseIdPipe('cabang')) id: number,
     @Body() dto: UpdateOutletDto,
   ) {
     return this.outletsService.update(id, dto);

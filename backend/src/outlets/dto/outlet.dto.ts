@@ -1,17 +1,13 @@
-import {
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  MaxLength,
-  ValidateIf,
-} from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { Trim } from '../../auth/dto/trim';
+import { IsOmittable, NoControlChars } from '../../common/validators';
 
 export class CreateOutletDto {
   @Trim()
   @IsString({ message: 'nama cabang harus berupa teks' })
   @IsNotEmpty({ message: 'nama cabang wajib diisi' })
   @MaxLength(100, { message: 'nama cabang maksimal 100 karakter' })
+  @NoControlChars('nama cabang')
   name!: string;
 
   /** Kosong atau null berarti tanpa alamat. */
@@ -19,16 +15,17 @@ export class CreateOutletDto {
   @Trim()
   @IsString({ message: 'alamat harus berupa teks' })
   @MaxLength(255, { message: 'alamat maksimal 255 karakter' })
+  @NoControlChars('alamat')
   address?: string | null;
 }
 
 export class UpdateOutletDto {
-  /** Boleh tidak dikirim, tetapi tidak boleh null. */
-  @ValidateIf((_, value) => value !== undefined)
+  @IsOmittable()
   @Trim()
   @IsString({ message: 'nama cabang harus berupa teks' })
   @IsNotEmpty({ message: 'nama cabang wajib diisi' })
   @MaxLength(100, { message: 'nama cabang maksimal 100 karakter' })
+  @NoControlChars('nama cabang')
   name?: string;
 
   /** Kosong atau null menghapus alamat; tidak dikirim berarti tidak diubah. */
@@ -36,5 +33,6 @@ export class UpdateOutletDto {
   @Trim()
   @IsString({ message: 'alamat harus berupa teks' })
   @MaxLength(255, { message: 'alamat maksimal 255 karakter' })
+  @NoControlChars('alamat')
   address?: string | null;
 }

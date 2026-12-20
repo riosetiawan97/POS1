@@ -15,9 +15,6 @@ import {
 } from './dto/product.dto';
 import { removeImages, withSavedImages } from './product-images';
 
-/** Batas atas kolom Int di PostgreSQL. */
-const MAX_ID = 2147483647;
-
 /** Field produk, dengan baris OutletProduct milik satu cabang saja. */
 const productFields = (outletId: number | null) =>
   ({
@@ -199,13 +196,10 @@ export class ProductsService {
   }
 
   private async readItem(db: ScopedTransaction, id: number) {
-    const product =
-      id <= MAX_ID
-        ? await db.product.findUnique({
-            where: { id },
-            select: productFields(this.tenant.get().outletId),
-          })
-        : null;
+    const product = await db.product.findUnique({
+      where: { id },
+      select: productFields(this.tenant.get().outletId),
+    });
     if (!product) {
       throw notFound();
     }
@@ -221,11 +215,7 @@ export class ProductsService {
   }
 
   private async assertExists(id: number) {
-    const count =
-      id <= MAX_ID
-        ? await this.prisma.scoped.product.count({ where: { id } })
-        : 0;
-    if (count === 0) {
+    if ((await this.prisma.scoped.product.count({ where: { id } })) === 0) {
       throw notFound();
     }
   }

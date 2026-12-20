@@ -201,7 +201,7 @@ describe('Products (e2e)', () => {
 
     it('invalid id is 400, unknown id is 404', async () => {
       await call('get', a.ownerToken, '/abc', a.outlets[0]).expect(400);
-      for (const id of [999999999, 99999999999]) {
+      for (const id of [999999999, 99999999999, 0, -1]) {
         const res = await call(
           'get',
           a.ownerToken,
@@ -272,6 +272,8 @@ describe('Products (e2e)', () => {
       ['name over 100', { name: 'x'.repeat(101) }],
       ['blank category', { category: ' ' }],
       ['null category', { category: null }],
+      ['NUL in name', { name: 'a\u0000b' }],
+      ['NUL in category', { category: 'a\u0000b' }],
       ['category over 50', { category: 'x'.repeat(51) }],
       ['missing price', { price: undefined }],
       ['null price', { price: null }],
@@ -518,16 +520,20 @@ describe('Products (e2e)', () => {
       expect(uploads()).toEqual([]);
     });
 
-    it.each([{ name: null }, { name: ' ' }, { price: null }, { price: -1 }])(
-      'rejects %j with 400',
-      async (body) => {
-        const before = await snapshot(a.productIds[0]);
-        await call('patch', a.ownerToken, `/${a.productIds[0]}`)
-          .send(body)
-          .expect(400);
-        expect(await snapshot(a.productIds[0])).toEqual(before);
-      },
-    );
+    it.each([
+      { name: null },
+      { name: ' ' },
+      { name: 'a\u0000b' },
+      { category: 'a\u0000b' },
+      { price: null },
+      { price: -1 },
+    ])('rejects %j with 400', async (body) => {
+      const before = await snapshot(a.productIds[0]);
+      await call('patch', a.ownerToken, `/${a.productIds[0]}`)
+        .send(body)
+        .expect(400);
+      expect(await snapshot(a.productIds[0])).toEqual(before);
+    });
   });
 
   describe('PUT /:id/outlet', () => {

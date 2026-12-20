@@ -6,12 +6,10 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Request } from 'express';
+import { MAX_ID } from '../common/id';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantContext } from '../tenant/tenant-context';
 import { AuthUser } from './jwt.strategy';
-
-/** Batas atas kolom Int di PostgreSQL. */
-const MAX_ID = 2147483647;
 
 /**
  * Menentukan cabang aktif lalu mengisi TenantContext.

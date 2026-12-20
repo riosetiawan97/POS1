@@ -1,29 +1,30 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
-import { MaxPasswordBytes } from './password-bytes';
-import { Trim, TrimLower } from './trim';
+import { IsNotEmpty, IsString } from 'class-validator';
+import { NoControlChars } from '../../common/validators';
+import {
+  IsAccountEmail,
+  IsFullName,
+  IsNewPassword,
+  IsUsername,
+} from './account-fields';
+import { Trim } from './trim';
 
 export class RegisterDto {
   @Trim()
   @IsString({ message: 'nama usaha harus berupa teks' })
   @IsNotEmpty({ message: 'nama usaha wajib diisi' })
+  @NoControlChars('nama usaha')
   businessName!: string;
 
-  @Trim()
-  @IsString({ message: 'nama lengkap harus berupa teks' })
+  @IsFullName()
   @IsNotEmpty({ message: 'nama lengkap wajib diisi' })
   fullName!: string;
 
-  @TrimLower()
-  @IsEmail({}, { message: 'email tidak valid' })
+  @IsAccountEmail()
   email!: string;
 
-  @Trim()
-  @IsString({ message: 'username harus berupa teks' })
-  @IsNotEmpty({ message: 'username wajib diisi' })
+  @IsUsername()
   username!: string;
 
-  @IsString({ message: 'password harus berupa teks' })
-  @MinLength(6, { message: 'password minimal 6 karakter' })
-  @MaxPasswordBytes()
+  @IsNewPassword()
   password!: string;
 }

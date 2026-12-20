@@ -113,6 +113,20 @@ describe('Auth (e2e)', () => {
       },
     );
 
+    it.each(['businessName', 'fullName', 'username', 'email'])(
+      '%s berisi karakter kontrol -> 400',
+      async (field) => {
+        const before = await counts();
+        for (const char of ['\u0000', '\u001b', '\u007f']) {
+          await register({
+            ...validBody,
+            [field]: `bu${char}di@example.com`,
+          }).expect(400);
+        }
+        expect(await counts()).toEqual(before);
+      },
+    );
+
     it('email tidak valid atau hilang -> 400', async () => {
       await register({ ...validBody, email: 'bukan-email' }).expect(400);
       const { email, ...noEmail } = validBody;
@@ -226,6 +240,10 @@ describe('Auth (e2e)', () => {
       });
       const res = await login(a.cashierUsernames[0], TEST_PASSWORD).expect(401);
       expect(res.body.message).toBe(wrong.body.message);
+    });
+
+    it('username berisi karakter kontrol -> 400', async () => {
+      await login('bu\u0000di', TEST_PASSWORD).expect(400);
     });
 
     it('body tidak lengkap -> 400', async () => {

@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { MAX_ID } from '../common/id';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScopedTransaction } from '../prisma/scoped-prisma';
 import { TenantContext } from '../tenant/tenant-context';
@@ -8,8 +9,7 @@ import {
   TransactionLineDto,
 } from './dto/create-transaction.dto';
 
-/** Batas kolom Int dan Decimal(14,2) di PostgreSQL. */
-const MAX_ID = 2147483647;
+/** Batas kolom Decimal(14,2) di PostgreSQL. */
 const MAX_TOTAL = '999999999999.99';
 
 /** Checkout bersamaan untuk produk yang sama saling menunggu giliran. */

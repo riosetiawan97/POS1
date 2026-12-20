@@ -3,9 +3,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { TenantContext } from '../tenant/tenant-context';
 import { CreateOutletDto, UpdateOutletDto } from './dto/outlet.dto';
 
-/** Batas atas kolom Int di PostgreSQL. */
-const MAX_ID = 2147483647;
-
 const OUTLET_FIELDS = { id: true, name: true, address: true } as const;
 
 @Injectable()
@@ -47,13 +44,10 @@ export class OutletsService {
   }
 
   async update(id: number, dto: UpdateOutletDto) {
-    const outlet =
-      id <= MAX_ID
-        ? await this.prisma.scoped.outlet.findUnique({
-            where: { id },
-            select: { id: true },
-          })
-        : null;
+    const outlet = await this.prisma.scoped.outlet.findUnique({
+      where: { id },
+      select: { id: true },
+    });
     if (!outlet) {
       throw new NotFoundException('Cabang tidak ditemukan');
     }

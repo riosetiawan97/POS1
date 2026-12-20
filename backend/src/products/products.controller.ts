@@ -1,11 +1,9 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
   Put,
@@ -13,6 +11,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { Auth } from '../auth/auth.decorator';
+import { ParseIdPipe } from '../common/id';
 import {
   CreateProductDto,
   UpdateOutletProductDto,
@@ -21,13 +20,7 @@ import {
 import { ProductImagesInterceptor } from './product-images';
 import { ProductsService } from './products.service';
 
-const ProductId = () =>
-  Param(
-    'id',
-    new ParseIntPipe({
-      exceptionFactory: () => new BadRequestException('id produk tidak valid'),
-    }),
-  );
+const ProductId = () => Param('id', new ParseIdPipe('produk'));
 
 @Controller('products')
 export class ProductsController {

@@ -134,6 +134,8 @@ describe('Outlets (e2e)', () => {
       ['name over 100', { name: 'x'.repeat(101) }],
       ['address over 255', { name: 'ok', address: 'x'.repeat(256) }],
       ['non-string address', { name: 'ok', address: 5 }],
+      ['NUL in name', { name: 'a\u0000b' }],
+      ['NUL in address', { name: 'ok', address: 'a\u0000b' }],
     ])('rejects %s with 400', async (_label, body) => {
       const res = await post(a.ownerToken, body).expect(400);
       expect(JSON.stringify(res.body.message)).toMatch(/nama|alamat/);
@@ -209,6 +211,8 @@ describe('Outlets (e2e)', () => {
       ['blank name', { name: '  ' }],
       ['name over 100', { name: 'x'.repeat(101) }],
       ['address over 255', { address: 'x'.repeat(256) }],
+      ['NUL in name', { name: 'a\u0000b' }],
+      ['NUL in address', { address: 'a\u0000b' }],
     ])('rejects %s with 400 and leaves row unchanged', async (_label, body) => {
       await patch(a.ownerToken, a.outlets[0], body).expect(400);
       const row = await db.outlet.findUnique({ where: { id: a.outlets[0] } });
@@ -220,8 +224,11 @@ describe('Outlets (e2e)', () => {
       await patch(a.ownerToken, '1.5', { name: 'x' }).expect(400);
     });
 
-    it('unknown id is 404', async () => {
-      await patch(a.ownerToken, 999999999, { name: 'x' }).expect(404);
+    it('unknown or out-of-range id is 404', async () => {
+      for (const id of [999999999, 99999999999, 0, -1]) {
+        const res = await patch(a.ownerToken, id, { name: 'x' }).expect(404);
+        expect(res.body.message).toBe('Cabang tidak ditemukan');
+      }
     });
 
     it('other business outlet is 404 and row is unchanged', async () => {

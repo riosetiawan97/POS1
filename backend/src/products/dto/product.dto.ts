@@ -12,13 +12,11 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { Trim } from '../../auth/dto/trim';
+import { IsOmittable, NoControlChars } from '../../common/validators';
 
 /** Batas kolom Decimal(14,2) dan Int di PostgreSQL. */
 const MAX_PRICE = 999999999999.99;
 const MAX_STOCK = 2147483647;
-
-/** Boleh tidak dikirim, tetapi tidak boleh null. */
-const IsOmittable = () => ValidateIf((_, value) => value !== undefined);
 
 const IsProductName = () =>
   applyDecorators(
@@ -26,6 +24,7 @@ const IsProductName = () =>
     IsString({ message: 'nama produk harus berupa teks' }),
     IsNotEmpty({ message: 'nama produk wajib diisi' }),
     MaxLength(100, { message: 'nama produk maksimal 100 karakter' }),
+    NoControlChars('nama produk'),
   );
 
 const IsCategory = () =>
@@ -34,6 +33,7 @@ const IsCategory = () =>
     IsString({ message: 'kategori harus berupa teks' }),
     IsNotEmpty({ message: 'kategori tidak boleh kosong' }),
     MaxLength(50, { message: 'kategori maksimal 50 karakter' }),
+    NoControlChars('kategori'),
   );
 
 // Bukan @IsNumber({ maxDecimalPlaces }): itu melempar error untuk angka
