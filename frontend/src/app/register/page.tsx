@@ -131,6 +131,7 @@ export default function RegisterPage() {
                                         <input
                                             className="block w-full rounded-xl border-slate-200 bg-white py-4 pl-12 pr-4 text-slate-900 focus:border-blue-600 focus:ring-blue-600 focus:ring-1 sm:text-sm transition-all shadow-sm outline-none"
                                             id="business-name"
+                                            maxLength={100}
                                             name="business_name"
                                             placeholder="mis. Kopi Senja"
                                             required
@@ -152,6 +153,7 @@ export default function RegisterPage() {
                                         <input
                                             className="block w-full rounded-xl border-slate-200 bg-white py-4 pl-12 pr-4 text-slate-900 focus:border-blue-600 focus:ring-blue-600 focus:ring-1 sm:text-sm transition-all shadow-sm outline-none"
                                             id="full-name"
+                                            maxLength={100}
                                             name="full_name"
                                             placeholder="mis. Budi Santoso"
                                             required
@@ -173,6 +175,7 @@ export default function RegisterPage() {
                                         <input
                                             className="block w-full rounded-xl border-slate-200 bg-white py-4 pl-12 pr-4 text-slate-900 focus:border-blue-600 focus:ring-blue-600 focus:ring-1 sm:text-sm transition-all shadow-sm outline-none"
                                             id="email"
+                                            maxLength={254}
                                             name="email"
                                             placeholder="budi@contoh.com"
                                             required
@@ -192,6 +195,7 @@ export default function RegisterPage() {
                                         <input
                                             className="block w-full rounded-xl border-slate-200 bg-white py-4 pl-12 pr-4 text-slate-900 focus:border-blue-600 focus:ring-blue-600 focus:ring-1 sm:text-sm transition-all shadow-sm outline-none"
                                             id="username"
+                                            maxLength={50}
                                             name="username"
                                             placeholder="budisantoso"
                                             required

@@ -12,6 +12,12 @@ import { PrismaModule } from '../src/prisma/prisma.module';
 /** Password semua user dari seedTwoBusinesses(). */
 export const TEST_PASSWORD = 'rahasia123';
 
+/** Email sah sepanjang `length` karakter (sekitar 254). */
+export const emailOfLength = (length: number) => {
+  const prefix = `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.`;
+  return `${prefix}${'d'.repeat(length - prefix.length - 4)}.com`;
+};
+
 export type Fixture = {
   businessId: number;
   outlets: [number, number];

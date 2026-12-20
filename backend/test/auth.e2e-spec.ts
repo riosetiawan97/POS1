@@ -4,6 +4,7 @@ import { App } from 'supertest/types';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
   createTestApp,
+  emailOfLength,
   Fixture,
   resetDb,
   seedTwoBusinesses,
@@ -102,6 +103,36 @@ describe('Auth (e2e)', () => {
       // 37 karakter dua-byte = 74 byte
       await register({ ...validBody, password: 'é'.repeat(37) }).expect(400);
       await register({ ...validBody, password: 'a'.repeat(72) }).expect(201);
+    });
+
+    it.each([
+      ['businessName', 'nama usaha', 100, 'a'.repeat(100), 'a'.repeat(101)],
+      ['fullName', 'nama lengkap', 100, 'a'.repeat(100), 'a'.repeat(101)],
+      ['username', 'username', 50, 'a'.repeat(50), 'a'.repeat(51)],
+      ['email', 'email', 254, emailOfLength(254), emailOfLength(255)],
+    ])(
+      '%s: lebih dari batas -> 400, tepat di batas diterima',
+      async (field, label, max, longest, tooLong) => {
+        const before = await counts();
+        const res = await register({ ...validBody, [field]: tooLong }).expect(
+          400,
+        );
+        expect(res.body.message).toContain(`${label} maksimal ${max} karakter`);
+        expect(await counts()).toEqual(before);
+        // Spasi di tepi dipangkas lebih dulu, jadi tidak ikut dihitung.
+        await register({ ...validBody, [field]: ` ${longest} ` }).expect(201);
+      },
+    );
+
+    it('username tidak membedakan huruf besar: Budi lalu budi -> 409', async () => {
+      const first = await register({ ...validBody, username: ' Budi ' });
+      expect(first.status).toBe(201);
+      expect(first.body.user.username).toBe('budi');
+      const before = await counts();
+      const res = await register({ ...validBody, email: 'lain@example.com' });
+      expect(res.status).toBe(409);
+      expect(res.body.message).toBe('Username sudah dipakai');
+      expect(await counts()).toEqual(before);
     });
 
     it.each(['businessName', 'fullName', 'username'])(
@@ -251,6 +282,12 @@ describe('Auth (e2e)', () => {
         .post('/auth/login')
         .send({})
         .expect(400);
+    });
+
+    it('username tidak membedakan huruf besar', async () => {
+      await register(validBody).expect(201);
+      const res = await login(' BUDI ', 'rahasia1').expect(201);
+      expect(res.body.user.username).toBe('budi');
     });
 
     it('hasil register bisa dipakai login', async () => {

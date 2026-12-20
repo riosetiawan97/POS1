@@ -53,6 +53,7 @@ export default function UserForm({ user, outlets, onSaved, onCancel }: Props) {
                     <label htmlFor="user-username" className={LABEL}>Username</label>
                     <input
                         id="user-username"
+                        maxLength={50}
                         required
                         autoComplete="off"
                         className={INPUT}
@@ -65,6 +66,7 @@ export default function UserForm({ user, outlets, onSaved, onCancel }: Props) {
                     <label htmlFor="user-full-name" className={LABEL}>Nama Lengkap (opsional)</label>
                     <input
                         id="user-full-name"
+                        maxLength={100}
                         className={INPUT}
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}

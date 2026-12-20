@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { NoControlChars } from '../../common/validators';
 import {
   IsAccountEmail,
@@ -12,6 +12,7 @@ export class RegisterDto {
   @Trim()
   @IsString({ message: 'nama usaha harus berupa teks' })
   @IsNotEmpty({ message: 'nama usaha wajib diisi' })
+  @MaxLength(100, { message: 'nama usaha maksimal 100 karakter' })
   @NoControlChars('nama usaha')
   businessName!: string;
 

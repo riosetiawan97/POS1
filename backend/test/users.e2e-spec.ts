@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import {
   createTestApp,
+  emailOfLength,
   Fixture,
   resetDb,
   seedTwoBusinesses,
@@ -270,6 +271,50 @@ describe('Users (e2e)', () => {
       expect(await countUsers()).toBe(total);
     });
 
+    it.each([
+      [
+        'username over 50',
+        { username: 'a'.repeat(51) },
+        /username maksimal 50/,
+      ],
+      [
+        'fullName over 100',
+        { fullName: 'a'.repeat(101) },
+        /nama lengkap maksimal 100/,
+      ],
+      ['email over 254', { email: emailOfLength(255) }, /email maksimal 254/],
+    ])('rejects %s with 400', async (_label, override, message) => {
+      const total = await countUsers();
+      const res = await call('post', a.ownerToken, '', {
+        ...newCashier(),
+        ...override,
+      }).expect(400);
+      expect(JSON.stringify(res.body.message)).toMatch(message);
+      expect(await countUsers()).toBe(total);
+    });
+
+    it('accepts fields at their maximum length', async () => {
+      const longest = {
+        username: 'a'.repeat(50),
+        fullName: 'b'.repeat(100),
+        email: emailOfLength(254),
+      };
+      const res = await call('post', a.ownerToken, '', {
+        ...newCashier(),
+        ...longest,
+      }).expect(201);
+      expect(res.body).toMatchObject(longest);
+    });
+
+    it('lowercases the username, so a different case is a duplicate', async () => {
+      const res = await call('post', a.ownerToken, '', {
+        ...newCashier(),
+        username: 'Kasir-BARU',
+      }).expect(201);
+      expect(res.body.username).toBe('kasir-baru');
+      await call('post', a.ownerToken, '', newCashier()).expect(409);
+    });
+
     it('username or email used anywhere is 409 naming the field', async () => {
       await db.user.update({
         where: { id: b.ownerId },
@@ -319,6 +364,52 @@ describe('Users (e2e)', () => {
         username: 'kasir-x',
         email: 'x@example.com',
       }).expect(200);
+    });
+
+    it('lowercases the username, so a different case is a duplicate', async () => {
+      const [first, second] = a.cashierIds;
+      const res = await call('patch', a.ownerToken, first, {
+        username: ' Kasir-X ',
+      }).expect(200);
+      expect(res.body.username).toBe('kasir-x');
+      expect((await row(first)).username).toBe('kasir-x');
+      await call('patch', a.ownerToken, second, {
+        username: 'KASIR-X',
+      }).expect(409);
+    });
+
+    it.each([
+      [
+        'username over 50',
+        { username: 'a'.repeat(51) },
+        /username maksimal 50/,
+      ],
+      [
+        'fullName over 100',
+        { fullName: 'a'.repeat(101) },
+        /nama lengkap maksimal 100/,
+      ],
+      ['email over 254', { email: emailOfLength(255) }, /email maksimal 254/],
+    ])(
+      'rejects %s with 400 and changes nothing',
+      async (_label, body, message) => {
+        const id = a.cashierIds[0];
+        const before = await row(id);
+        const res = await call('patch', a.ownerToken, id, body).expect(400);
+        expect(JSON.stringify(res.body.message)).toMatch(message);
+        expect(await row(id)).toEqual(before);
+      },
+    );
+
+    it('accepts fields at their maximum length', async () => {
+      const longest = {
+        username: 'a'.repeat(50),
+        fullName: 'b'.repeat(100),
+        email: emailOfLength(254),
+      };
+      const res = await call('patch', a.ownerToken, a.cashierIds[0], longest);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject(longest);
     });
 
     it.each(['', null])('%j clears fullName and email', async (empty) => {
