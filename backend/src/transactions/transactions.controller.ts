@@ -1,19 +1,21 @@
-import { Controller, Get, Post, Body, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Auth } from '../auth/auth.decorator';
+import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { TransactionsService } from './transactions.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('transactions')
-@UseGuards(JwtAuthGuard)
 export class TransactionsController {
-    constructor(private readonly transactionsService: TransactionsService) { }
+  constructor(private readonly transactionsService: TransactionsService) {}
 
-    @Post()
-    create(@Body() createTransactionDto: { items: { productId: number; quantity: number }[]; paymentMethod: string }) {
-        return this.transactionsService.create(createTransactionDto);
-    }
+  @Post()
+  @Auth()
+  create(@Body() dto: CreateTransactionDto) {
+    return this.transactionsService.create(dto);
+  }
 
-    @Get()
-    findAll() {
-        return this.transactionsService.findAll();
-    }
+  @Get()
+  @Auth()
+  findAll() {
+    return this.transactionsService.findAll();
+  }
 }
