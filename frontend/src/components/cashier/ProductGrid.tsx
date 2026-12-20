@@ -26,7 +26,7 @@ export default function ProductGrid({ products, isOwner, disabled, onSelect }: P
     }
 
     return (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,160px),1fr))] gap-6">
             {products.map((product) => {
                 const soldOut = maxQty(product) <= 0;
                 return (
@@ -35,7 +35,7 @@ export default function ProductGrid({ products, isOwner, disabled, onSelect }: P
                         type="button"
                         disabled={disabled || soldOut}
                         onClick={() => onSelect(product)}
-                        className={`text-left bg-white p-4 rounded-xl shadow-sm border border-transparent hover:border-blue-500 cursor-pointer transition-all group ${soldOut ? 'opacity-50 grayscale pointer-events-none' : ''}`}
+                        className={`min-w-0 text-left bg-white p-4 rounded-xl shadow-sm border border-transparent hover:border-blue-500 cursor-pointer transition-all group ${soldOut ? 'opacity-50 grayscale pointer-events-none' : ''}`}
                     >
                         <div className="aspect-square bg-gray-100 rounded-lg mb-4 flex items-center justify-center text-4xl overflow-hidden relative">
                             <ProductImage
@@ -44,9 +44,9 @@ export default function ProductGrid({ products, isOwner, disabled, onSelect }: P
                                 className="group-hover:scale-110 transition-transform duration-300"
                             />
                         </div>
-                        <h3 className="font-semibold text-gray-800 mb-1">{product.name}</h3>
-                        <div className="flex justify-between items-center gap-2">
-                            <span className="text-blue-600 font-bold">{formatRupiah(product.price)}</span>
+                        <h3 className="font-semibold text-gray-800 mb-1 break-words">{product.name}</h3>
+                        <div className="flex flex-wrap justify-between items-center gap-x-2">
+                            <span className="min-w-0 break-words text-blue-600 font-bold">{formatRupiah(product.price)}</span>
                             {product.trackStock && (
                                 <span className="text-xs text-gray-500">
                                     {soldOut ? 'Habis' : `Sisa ${formatNumber(product.stock)}`}

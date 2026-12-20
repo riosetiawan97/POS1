@@ -30,7 +30,7 @@ export default function CartPanel({
     const total = lines.reduce((sum, { product, qty }) => sum + product.price * qty, 0);
 
     return (
-        <div className="w-[400px] bg-white border-l flex flex-col shadow-xl z-20">
+        <div className="w-80 xl:w-[400px] shrink-0 bg-white border-l flex flex-col shadow-xl z-20">
             <div className="p-6 border-b">
                 <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
                     <ShoppingCart className="text-blue-600" />
