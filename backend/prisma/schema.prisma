@@ -1,5 +1,5 @@
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -7,17 +7,72 @@ generator client {
   provider = "prisma-client-js"
 }
 
-model Product {
+enum Role {
+  OWNER
+  CASHIER
+}
+
+model Business {
   id        Int      @id @default(autoincrement())
   name      String
-  price     Float
-  stock     Int
-  category  String   @default("Food")
-  image     String?  // Optional URL or base64
   createdAt DateTime @default(now())
 
-  transactionItems TransactionItem[]
+  outlets      Outlet[]
+  users        User[]
+  products     Product[]
+  transactions Transaction[]
+}
+
+model Outlet {
+  id         Int      @id @default(autoincrement())
+  businessId Int
+  name       String
+  address    String?
+  createdAt  DateTime @default(now())
+
+  business       Business        @relation(fields: [businessId], references: [id])
+  users          User[]
+  outletProducts OutletProduct[]
+  transactions   Transaction[]
+
+  @@index([businessId])
+}
+
+model User {
+  id         Int     @id @default(autoincrement())
+  businessId Int
+  outletId   Int? // wajib untuk CASHIER
+  username   String  @unique
+  password   String
+  fullName   String?
+  email      String? @unique
+  role       Role    @default(CASHIER)
+  isActive   Boolean @default(true)
+
+  business     Business      @relation(fields: [businessId], references: [id])
+  outlet       Outlet?       @relation(fields: [outletId], references: [id])
+  transactions Transaction[]
+
+  @@index([businessId])
+  @@index([outletId])
+}
+
+model Product {
+  id         Int      @id @default(autoincrement())
+  businessId Int
+  name       String
+  category   String   @default("Food")
+  price      Decimal  @db.Decimal(14, 2) // harga default
+  image      String?
+  trackStock Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  business         Business          @relation(fields: [businessId], references: [id])
   images           ProductImage[]
+  outletProducts   OutletProduct[]
+  transactionItems TransactionItem[]
+
+  @@index([businessId])
 }
 
 model ProductImage {
@@ -27,31 +82,49 @@ model ProductImage {
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
+model OutletProduct {
+  id        Int      @id @default(autoincrement())
+  outletId  Int
+  productId Int
+  price     Decimal? @db.Decimal(14, 2) // null = pakai harga default produk
+  stock     Int      @default(0)
+
+  outlet  Outlet  @relation(fields: [outletId], references: [id])
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([outletId, productId])
+  @@index([productId])
+}
+
 model Transaction {
   id            Int      @id @default(autoincrement())
-  totalAmount   Float
+  businessId    Int
+  outletId      Int
+  userId        Int
+  totalAmount   Decimal  @db.Decimal(14, 2)
   paymentMethod String   @default("CASH") // CASH, QRIS
   createdAt     DateTime @default(now())
-  
-  items         TransactionItem[]
+
+  business Business          @relation(fields: [businessId], references: [id])
+  outlet   Outlet            @relation(fields: [outletId], references: [id])
+  user     User              @relation(fields: [userId], references: [id])
+  items    TransactionItem[]
+
+  @@index([businessId])
+  @@index([outletId])
+  @@index([userId])
 }
 
 model TransactionItem {
-  id            Int      @id @default(autoincrement())
+  id            Int     @id @default(autoincrement())
   transactionId Int
   productId     Int
   quantity      Int
-  price         Float    // Price at the time of transaction
+  price         Decimal @db.Decimal(14, 2) // harga efektif cabang saat transaksi
 
-  transaction   Transaction @relation(fields: [transactionId], references: [id])
-  product       Product     @relation(fields: [productId], references: [id])
-}
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  product     Product     @relation(fields: [productId], references: [id])
 
-model User {
-  id       Int      @id @default(autoincrement())
-  username String   @unique
-  password String
-  fullName String?
-  email    String?  @unique
-  role     String   @default("CASHIER") // ADMIN, CASHIER
+  @@index([transactionId])
+  @@index([productId])
 }
